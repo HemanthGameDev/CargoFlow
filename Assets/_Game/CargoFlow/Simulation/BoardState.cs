@@ -10,7 +10,10 @@ namespace CargoFlow.Simulation
 
         public BoardLayout Layout { get; }
         public int Tick { get; }
-        public IReadOnlyList<ParcelState> Parcels => _parcels;
+        // Read-only wrapper: the backing array stays private and cannot be recovered by casting.
+        private readonly System.Collections.ObjectModel.ReadOnlyCollection<ParcelState> _parcelsView;
+
+        public IReadOnlyList<ParcelState> Parcels => _parcelsView;
 
         public BoardState(BoardLayout layout, IEnumerable<ParcelState> parcels, int tick = 0)
         {
@@ -33,6 +36,7 @@ namespace CargoFlow.Simulation
                 if (!layout.InBounds(p.Position))
                     throw new ArgumentException("Parcel '" + p.Id + "' is outside the board.", nameof(parcels));
             _parcels = list.ToArray();
+            _parcelsView = Array.AsReadOnly(_parcels);
         }
 
         public bool AllDelivered()
