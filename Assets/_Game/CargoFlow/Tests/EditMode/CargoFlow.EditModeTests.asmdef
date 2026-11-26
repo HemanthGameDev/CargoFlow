@@ -3,6 +3,7 @@
     "rootNamespace": "CargoFlow.Tests",
     "references": [
         "CargoFlow.Simulation",
+        "CargoFlow.Gameplay",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
