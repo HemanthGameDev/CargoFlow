@@ -22,6 +22,14 @@ namespace CargoFlow.Gameplay
         private Material _arrowMaterial;
         private readonly Dictionary<GridPos, GameObject> _highlights = new Dictionary<GridPos, GameObject>();
         private int _builtRevision = -1;
+        private bool _runMode;
+
+        /// <summary>While a run is active the plan cannot be edited, so selectable-cell frames are hidden.</summary>
+        public void SetRunMode(bool runMode)
+        {
+            _runMode = runMode;
+            UpdateHighlights();
+        }
 
         public void Init(PlanSession session, Transform boardRoot, Material beltMaterial, Material arrowMaterial, Material highlightMaterial)
         {
@@ -66,7 +74,7 @@ namespace CargoFlow.Gameplay
 
         private void UpdateHighlights()
         {
-            bool toolReady = _session.SelectedTool == PlanTool.Straight &&
+            bool toolReady = !_runMode && _session.SelectedTool == PlanTool.Straight &&
                              _session.Plan.GetRemaining(PieceKind.Straight) > 0;
             foreach (var entry in _highlights)
                 entry.Value.SetActive(toolReady && _session.Plan.GetPiece(entry.Key) == null);

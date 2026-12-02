@@ -43,9 +43,15 @@ namespace CargoFlow.Gameplay
                 MaterialOf(root, "Environment/Table"),             // cream: arrows
                 MaterialOf(root, "Environment/Table"));            // cream: selectable-cell frame
 
-            gameObject.AddComponent<PlanInputController>().Init(session, camera);
+            var input = gameObject.AddComponent<PlanInputController>();
+            input.Init(session, camera);
 
-            PlanHud.Create(session, Level01PlanFactory.LevelTitle,
+            var run = gameObject.AddComponent<RunController>();
+            run.Init(session, view, input, root,
+                MaterialOf(root, "Board/Cells/Cell_0_2"),          // terracotta: failure markers
+                new[] { Level01PlanFactory.ParcelId });
+
+            PlanHud.Create(session, run, Level01PlanFactory.LevelTitle,
                 "PLAN  -  Deliver " + Level01PlanFactory.ParcelId + " to " + Level01PlanFactory.DestinationId);
         }
 

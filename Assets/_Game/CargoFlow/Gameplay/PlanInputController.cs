@@ -33,6 +33,13 @@ namespace CargoFlow.Gameplay
             _press.Enable();
         }
 
+        /// <summary>Board taps edit the plan, so they are switched off while a run is active.</summary>
+        public void SetActive(bool active)
+        {
+            if (_press == null) return;
+            if (active) _press.Enable(); else _press.Disable();
+        }
+
         private void OnDestroy()
         {
             if (_press == null) return;
