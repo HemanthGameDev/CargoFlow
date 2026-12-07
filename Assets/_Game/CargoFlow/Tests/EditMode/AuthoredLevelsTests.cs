@@ -59,10 +59,10 @@ namespace CargoFlow.Tests
         }
 
         [Test]
-        public void Catalogue_HasThreeChapters_InOrder_WithUniqueIdsAndScenes()
+        public void Catalogue_HasFourChapters_InOrder_WithUniqueIdsAndScenes()
         {
             IReadOnlyList<LevelCatalogue.Entry> levels = LevelCatalogue.Levels;
-            Assert.AreEqual(17, levels.Count);
+            Assert.AreEqual(25, levels.Count);
             for (int i = 0; i < levels.Count; i++)
             {
                 Assert.AreEqual(i + 1, levels[i].Number);
@@ -72,9 +72,50 @@ namespace CargoFlow.Tests
             Assert.AreEqual(8, levels.Count(e => e.Chapter == 1), "chapter 1: one new piece per level");
             Assert.AreEqual(5, levels.Count(e => e.Chapter == 2));
             Assert.AreEqual(4, levels.Count(e => e.Chapter == 3));
+            Assert.AreEqual(8, levels.Count(e => e.Chapter == 4));
             Assert.AreEqual(levels.Count, levels.Select(e => e.Id).Distinct().Count());
             Assert.AreEqual(levels.Count, levels.Select(e => e.Scene).Distinct().Count());
             Assert.AreEqual("Rough Floors", LevelCatalogue.ChapterName(3));
+            Assert.AreEqual("The Big Floor", LevelCatalogue.ChapterName(4));
+        }
+
+        [Test]
+        public void ChapterFour_UsesTheWholeFloor_WithBarriersDrumsAndCones_AndFewUndos()
+        {
+            List<LevelSpec> four = AuthoredLevels.Specs.Where(s => s.Chapter == 4).ToList();
+            Assert.AreEqual(8, four.Count);
+            var looks = new HashSet<ObstacleLook>();
+            foreach (LevelSpec spec in four)
+            {
+                Assert.AreEqual(7, spec.Width, spec.Id + " is 7 wide");
+                Assert.AreEqual(5, spec.Height, spec.Id);
+                Assert.IsTrue(spec.UndoLimit.HasValue, spec.Id);
+                PlanSetup setup = spec.CreateSetup();
+                Assert.AreEqual(7, setup.Width);
+                Assert.IsNotEmpty(spec.Obstacles.ToList(), spec.Id);
+                foreach (GridPos cell in spec.Obstacles)
+                {
+                    Assert.IsTrue(setup.IsObstacle(cell), spec.Id + " " + cell);
+                    Assert.IsFalse(setup.IsBuildable(cell));
+                    looks.Add(spec.LookOf(cell));
+                }
+                Assert.AreEqual(spec.Obstacles.Count(), spec.Obstacles.Distinct().Count(), spec.Id + ": one look per cell");
+                // everything on the board, nothing off it
+                foreach (GridPos cell in spec.Obstacles.Concat(spec.Solution.Select(st => st.Cell)))
+                    Assert.IsTrue(cell.X >= 0 && cell.X < 7 && cell.Y >= 0 && cell.Y < 5, spec.Id + " " + cell);
+            }
+            CollectionAssert.IsSupersetOf(looks, new[] { ObstacleLook.Barrier, ObstacleLook.Drums, ObstacleLook.Cones, ObstacleLook.Crates });
+            Assert.GreaterOrEqual(four.Count(s => s.PlanSeconds.HasValue), 5, "most have a clock");
+        }
+
+        [Test]
+        public void LookOf_NamesEachObstacle_AndCratesByDefault()
+        {
+            LevelSpec spec = AuthoredLevels.Spec(LevelId.Level25FullHouse);
+            Assert.AreEqual(ObstacleLook.Crates, spec.LookOf(new GridPos(4, 3)));
+            Assert.AreEqual(ObstacleLook.Drums, spec.LookOf(new GridPos(1, 1)));
+            Assert.AreEqual(ObstacleLook.Barrier, spec.LookOf(new GridPos(2, 1)));
+            Assert.AreEqual(ObstacleLook.Cones, spec.LookOf(new GridPos(0, 2)));
         }
 
         [Test]

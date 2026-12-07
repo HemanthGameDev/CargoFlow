@@ -47,7 +47,7 @@ namespace CargoFlow.Gameplay
 
     /// <summary>
     /// The clock on a timed level (chapter 3): a chip on the board's top edge counting down while the player plans. It
-    /// stops for the intro camera, the settings card, a run and an unfocused app; under ten seconds it turns red and
+    /// stops for the intro camera, the settings card, an ad, a run and an unfocused app; under ten seconds it turns red and
     /// ticks; at zero the shift starts by itself and the belts run whatever was built. Back in planning it is full again.
     /// </summary>
     public sealed class PlanTimer : MonoBehaviour
@@ -92,7 +92,7 @@ namespace CargoFlow.Gameplay
         }
 
         private bool Counting =>
-            _mode == PlayMode.Plan && Application.isFocused && !SettingsPanel.IsOpen && (_intro == null || !_intro.Playing);
+            _mode == PlayMode.Plan && Application.isFocused && !SettingsPanel.IsOpen && !Economy.StoreServices.AdShowing && (_intro == null || !_intro.Playing);
 
         private void Update()
         {

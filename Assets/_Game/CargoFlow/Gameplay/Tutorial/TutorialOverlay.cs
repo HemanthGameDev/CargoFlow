@@ -116,7 +116,9 @@ namespace CargoFlow.Gameplay.Tutorial
             if (basics) overlay._guide = new TutorialGuide(session);
             foreach (PieceKind kind in tips) overlay._tips.Enqueue(kind);
             overlay._sortingTip = sorting;
-            if (lesson.HasValue) overlay._lesson = new PieceLesson(session, lesson.Value);
+            // the hand only moves on to RUN once the route would really deliver every parcel
+            if (lesson.HasValue)
+                overlay._lesson = new PieceLesson(session, lesson.Value, hud != null ? () => hud.RouteReady : (System.Func<bool>)null);
             overlay.Build();
             overlay.NextCard();
             return overlay;
@@ -362,15 +364,15 @@ namespace CargoFlow.Gameplay.Tutorial
         {
             _caption = CozySkin.NewRect("Caption", _root);
             Corner(_caption);
-            _caption.sizeDelta = new Vector2(860f, 150f);
+            _caption.sizeDelta = new Vector2(740f, 124f); // a short, light card: the board stays the star
             _captionGroup = _caption.gameObject.AddComponent<CanvasGroup>();
             _captionGroup.alpha = 0f;
             CozySkin.Card(_caption, CozySkin.Paper, 0f, new Color(CozySkin.WoodDark.r, CozySkin.WoodDark.g, CozySkin.WoodDark.b, 0.45f));
 
             RectTransform disc = CozySkin.NewRect("IconDisc", _caption);
             disc.anchorMin = disc.anchorMax = new Vector2(0f, 0.5f);
-            disc.sizeDelta = new Vector2(104f, 104f);
-            disc.anchoredPosition = new Vector2(76f, 6f);
+            disc.sizeDelta = new Vector2(84f, 84f);
+            disc.anchoredPosition = new Vector2(64f, 6f);
             var discImage = disc.gameObject.AddComponent<Image>();
             discImage.sprite = FeelSprites.Circle;
             discImage.color = CozySkin.Safety;
@@ -378,17 +380,17 @@ namespace CargoFlow.Gameplay.Tutorial
             _captionIcon = CozySkin.AddImage(disc, "Icon", CozySkin.Hand, Ink, new Vector2(0.2f, 0.2f), new Vector2(0.8f, 0.8f));
             _captionIcon.raycastTarget = false;
 
-            _captionText = Label(_caption, "Text", string.Empty, 40, true, Ink, new Vector2(0f, 0.3f), new Vector2(1f, 0.95f));
-            _captionText.rectTransform.offsetMin = new Vector2(150f, 0f);
+            _captionText = Label(_caption, "Text", string.Empty, 32, true, Ink, new Vector2(0f, 0.3f), new Vector2(1f, 0.95f));
+            _captionText.rectTransform.offsetMin = new Vector2(124f, 0f);
             _captionText.rectTransform.offsetMax = new Vector2(-170f, 0f);
             _captionText.alignment = TextAnchor.MiddleLeft;
-            Fit(_captionText, 26, 40);
+            Fit(_captionText, 22, 32);
 
             RectTransform dots = CozySkin.NewRect("Dots", _caption);
             dots.anchorMin = new Vector2(0f, 0.08f);
             dots.anchorMax = new Vector2(0f, 0.3f);
-            dots.offsetMin = new Vector2(150f, 0f);
-            dots.offsetMax = new Vector2(150f + 4 * 34f, 0f);
+            dots.offsetMin = new Vector2(124f, 0f);
+            dots.offsetMax = new Vector2(124f + 4 * 30f, 0f);
             _dots = new Image[4];
             for (int i = 0; i < 4; i++)
             {

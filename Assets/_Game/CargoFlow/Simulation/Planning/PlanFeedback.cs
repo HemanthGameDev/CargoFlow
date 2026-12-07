@@ -40,7 +40,7 @@ namespace CargoFlow.Simulation.Planning
         public const string Deselected = "Piece deselected.";
 
         /// <summary>The line shown when a sorting diverter is selected.</summary>
-        public const string SorterSelected = "Diverter selected. Tap a package type to send it LEFT or RIGHT. ROTATE turns it, UNDO removes it.";
+        public const string SorterSelected = "Tap a type to switch its way.";
 
         /// <summary>LEFT or RIGHT.</summary>
         public static string Name(SortTurn turn) { return turn == SortTurn.Left ? "LEFT" : "RIGHT"; }

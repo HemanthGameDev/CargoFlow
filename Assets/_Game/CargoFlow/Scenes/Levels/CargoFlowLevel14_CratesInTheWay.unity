@@ -7451,7 +7451,7 @@ MonoBehaviour:
   tJunctionPrefab: {fileID: 3373925465055867023, guid: 5f57ec670da795f4c8238b20ec250667, type: 3}
   crossJunctionPrefab: {fileID: 1980898208477573621, guid: 9b549b2a12939ab429d7551a91661ea2, type: 3}
   diverterPrefab: {fileID: 3472409403555052290, guid: 9b24b0c9d8bb2ff46b15c9f5dcb3a874, type: 3}
-  mergerPrefab: {fileID: 0}
+  mergerPrefab: {fileID: 2222839626577295411, guid: 3a53d88db927e7747957f2c6ad3ea41d, type: 3}
   deckWorldHeight: 0
 --- !u!114 &2121367378
 MonoBehaviour:

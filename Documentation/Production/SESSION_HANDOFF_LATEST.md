@@ -1,6 +1,7 @@
 # CargoFlow — Latest Session Handoff (read this first in a new session)
 
-**Last updated:** 2026-12-07 (Opus 5.5; latest task: **Chapters 1–3, Chapter 3 rules, coins/skins/shop — committed locally, not pushed**)
+**Last updated:** 2026-12-07 (Opus 5.5; latest task: **Level 11/12 fixes, merger art, RUN-only-when-ready, coin popup,
+receiver confetti, 3D shop previews, AdMob production IDs (two rewarded units) — NOT committed, not pushed**)
 **Project:** `D:\CargoFlow` · Unity 6000.3.9f1 · URP 17.3.0 · Android-first, landscape-only, Web later
 **Roadmap (approved 2026-12-07):** `D:\CargoFlow_Reports\PRODUCTION_PLAN\00–15` — milestones and gates in doc 14.
 Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (no v004 exists).
@@ -10,10 +11,97 @@ Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (
 Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
 
 > Read `AGENTS.md`, `CLAUDE.md`, then `Documentation/Production/SESSION_HANDOFF_LATEST.md` and
-> `D:\CargoFlow_Reports\PRODUCTION_PLAN\14_MILESTONE_BACKLOG_AND_APPROVAL_GATES.md`. Verify git status and `unity status`,
-> The Unity Editor must be open. Chapters 1–3, Chapter 3 rules and the coin/skin shop are committed (see the first
-> section). Ask me for my play-through notes on Levels 1–17 and tune them; then continue with doc 14's next milestone.
-> Store/ads stay offline until I approve a package and A3. Update the handoffs at the end.
+> `D:\CargoFlow_Reports\PRODUCTION_PLAN\14_MILESTONE_BACKLOG_AND_APPROVAL_GATES.md`. Verify git status and `unity status`;
+> the Unity Editor must be open. Read the first section ("Polish + AdMob production IDs"): everything since commit
+> `513c084` is uncommitted (Chapter 4, obstacles, AdMob/IAP seam, and this session's work). Ask me whether to commit it.
+> Then ask for my play-through notes (Levels 1–25, the coin popup, the shop's 3D parcels) and tune. Google Play Console
+> is not set up: do not claim billing or store verification. Update the handoffs at the end.
+
+## Polish + AdMob production IDs (2026-12-07, latest; uncommitted)
+
+Owner request (one message): Levels 12 and 11 unbeatable; use the CF_Merger_v001 asset for the merger; tutorial text
+too big/complicated; the tutorial says RUN although the flow is not finished — only invite RUN when the route really
+completes (all levels); a coin pop-up; rewarded + interstitial ads; 3D view of how a skin looks in the shop (owner's
+reference screenshots of other shops/leaderboards were for look only — no leaderboard was built); confetti/firecrackers
+from both sides of the receiver; AdMob production IDs with two rewarded units; handoff.
+
+**Git:** the pre-change checkpoint commit was **refused by the permission classifier**, so instead a file backup was made:
+`D:\CargoFlow_Reports\backups\2026-12-07_pre_admob_polish\` (`tracked_changes.patch` = `git diff` vs `513c084`,
+`untracked_files.tgz`, `git_status.txt`, `HEAD.txt`, `Levels_scenes\` = all level scenes before the merger patch).
+HEAD is still `513c084`; nothing committed or pushed this session.
+
+### Root causes found
+- **Levels 12 and 13 could not be won** (and any level with diverters/mergers but no corners): the HUD and
+  tap-to-edit keyed on `PlanSession.OffersCorners`. With 0 corners the wide HUD showed only STRAIGHT/UNDO/RESET/RUN
+  (no Merger, Diverter or ROTATE) and a placed diverter could not be selected, so the "B → RIGHT" rule was unreachable.
+  Fix: new `PlanSession.OffersShapes` (corners or any junction/diverter/merger) used for `EditsPlacedPieces`, the HUD
+  layout/tool build/refresh (`PlanHud`), and the placement preview (`PlanBoardView`). A tool the level hands out none
+  of is shown dimmed (Corner included).
+- **Merger art:** every level scene (05–25) had `ConveyorVisualSet.mergerPrefab` empty (the diverter test room they are
+  copied from has no merger), so mergers were the procedural stand-in. Now `PF_CF_Merger` (built from the owner's
+  `Art/CF_Merger_v001/CF_Merger_v001.fbx`, unchanged) is set: builder `CF_LevelSceneBuilder.UseMergerArt` on every
+  rebuild, and menu *CargoFlow ▸ Levels ▸ Use Merger Art In Level Scenes* patched the 21 existing scenes (one line
+  each, nothing else touched).
+- **Level 11:** its intended solution wins when laid through the player's controls (verified). Its problem was the
+  merger shown as the stand-in; with the real merger model the direction reads correctly. **Owner to re-play L11.**
+
+### Changes
+- `Gameplay/RouteProbe.cs` (new): silent dry run of the real simulation (tries each answer when a junction asks, max 32
+  replays); cached per `PlanRevision`. `PlanHud.RouteReady` → RUN only glows when the plan delivers every parcel.
+  `PieceLesson` takes a `routeReady` check: the hand points at RUN only then; with every piece down but the route wrong,
+  the caption says "Almost! Check where each belt points". Presentation only — the player can still RUN and fail.
+- Simpler/smaller text: status line 26 px (wide) / 32 px (portrait) instead of 32/40; "Tap a type to switch its way."
+  (was a 20-word sentence); "Diverter picked: ROTATE or REMOVE."; tutorial caption card 740×124 with 32 px text.
+- Coin popup `Gameplay/UI/CoinRewardPopup.cs` (new): after the stars, a modal "COINS EARNED!" card (coin pile on turning
+  rays, "+50", COLLECT; "x2 COINS" with an AD tag only when the double-coins rewarded ad is ready). x2 doubles only on
+  the ad's reward callback, then collects by itself; coins fly from the pile into the purse. Replaces the old small
+  "x2 AD" button on the win card.
+- Receiver confetti: `FeelParticles.ConfettiCannon` + `GameFeelDirector.FireReceiverCannons` — on a win, two volleys of
+  confetti with gold sparks from both sides of every receiver (beside its opening), with a pop sound; off under CALM
+  MOTION. Confetti pool 260 → 560.
+- Shop 3D previews `Gameplay/UI/SkinPreviewStudio.cs` (new): a studio at y −600 copies the scene's own `PF_CF_Parcel`
+  (instanced, scripts/tags/colliders removed, art unchanged), dyes it per skin (`SkinPainter.PaintParcel`, new,
+  extracted from `Paint`) and renders a 256 px picture per tile; the worn skin keeps turning. Play Mode only; falls back
+  to the flat icon when the scene has no parcel model. Released when the shop closes.
+- **AdMob** (`Monetization/AdUnits.cs` rewritten): two separate sets.
+  - Development = Google test IDs (App `ca-app-pub-3940256099942544~3347511713`, interstitial `/1033173712`, rewarded
+    `/5224354917` for both offers). Used in the Editor, every Development Build, and builds with define
+    `CARGOFLOW_TEST_ADS`.
+  - Production = owner's IDs: App `ca-app-pub-9179665325040324~3151563789`; interstitial `/4351422828`;
+    rewarded +1 UNDO `/6834115937` (CargoFlow_Rewarded); rewarded x2 COINS `/4016380905`. Release builds only.
+  - `Monetization/Editor/CF_AdMobBuildConfig.cs` + `CargoFlow.Monetization.Editor.asmdef` (new, Editor only): before the
+    plugin's manifest step (order −100 < 0) writes the matching App ID into
+    `Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset`; after a successful Android build puts the test App ID
+    back. The asset at rest keeps the test App ID (test-checked). If a release build fails midway, the asset may be left
+    with the production App ID; the next build sets it again.
+  - `RewardedOffer { ExtraUndo, DoubleCoins }`; `IAdService.CanShowRewarded(offer)` / `ShowRewarded(offer, done)`;
+    `AdMobAdService` keeps one loaded ad per offer from its own unit (never borrows the other's). Reward only in the
+    `RewardedAd.Show` reward callback; close/fail never grants. UNDO uses ExtraUndo only, the coin popup DoubleCoins only.
+  - Unchanged: UMP consent first (`ConsentInformation.Update` → form → `CanRequestAds` → initialise), child treatment
+    (`AgeRestrictedTreatment.Child`, max rating G, `TagForUnderAgeOfConsent`), interstitial pacing (`AdPacing`: not in
+    chapter 1/lessons, every 3 wins, ≥ 3 min apart, 4 min grace), IAP (`UnityIapPurchaseService`, `remove_ads`).
+  - Web: `CargoFlow.Monetization` is Android + Editor only; the new Editor assembly is Editor only; `CargoFlow.Gameplay`
+    references no SDK (test-checked). **No WebGL build was made** — whether the Google package's own DLLs are excluded from
+    WebGL by their importer settings is unverified.
+- Tests: `LevelPlayabilityTests` (new): every level 05–25 is won using only player controls (tool, ROTATE, tap, select
+  diverter, flip type); every level with shaped pieces gets the full tool set; Level 01 keeps the simple one;
+  `RouteProbe` true for each solution and false for an empty plan; probe follows plan edits (Level 12 undoing the B rule);
+  the lesson points at RUN only when ready; every level scene references `PF_CF_Merger`. `MonetizationTests`: dev/prod
+  sets, build-type selection, settings asset at rest, per-offer rewarded, coin popup (double only when paid; collect only
+  without an ad). `ChapterLevelsTests` solution helpers made `internal` for reuse.
+
+### Verification (this session)
+- Compile: 0 errors (`script recompile_status`: completed, no errors).
+- REGRESSION_PLACEHOLDER
+
+### Not done / needs the owner
+- Google Play Console not set up: `remove_ads` product not registered; no billing or store verification claimed. AdMob
+  app not linked to a Play listing yet. Release ads will only serve once AdMob approves the app.
+- No Android build, no device, no WebGL build made this session. Never tap live ads on your own phone — use a
+  Development Build or define `CARGOFLOW_TEST_ADS`, or register the phone as an AdMob test device.
+- Child-directed treatment left exactly as it was (owner to confirm the audience; memory records "mixed audience incl.
+  kids").
+- No leaderboard (the reference images showed one; online leaderboards are milestone M12/G6 and need accounts).
 
 ## Chapters, Chapter 3 rules, coins and skins (2026-12-07, owner request "add all these properly … commit and go")
 

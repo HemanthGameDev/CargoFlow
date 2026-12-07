@@ -100,8 +100,8 @@ namespace CargoFlow.Gameplay
                 Place(_title, 0.50f, 0.96f, 48);
                 Place(_goal, 0.05f, 0.50f, 28);
                 _goal.resizeTextMinSize = 16; // a long goal line shrinks rather than losing its end
-                Place(_status, 0.80f, 0.99f, 32);
-                if (_session.OffersCorners && OffersPalette)
+                Place(_status, 0.80f, 0.99f, 26);
+                if (_session.OffersShapes && OffersPalette)
                 {
                     // five rows are all the column can give and keep every control big enough to tap
                     for (int i = 0; i < PaletteButtons.Length; i++)
@@ -115,7 +115,7 @@ namespace CargoFlow.Gameplay
                     Place(_planRow, "ResetButton", 0.51f, 0.162f, 0.96f, 0.312f);
                     Place(_planRow, "RunButton", 0.04f, 0.008f, 0.96f, 0.158f);
                 }
-                else if (_session.OffersCorners)
+                else if (_session.OffersShapes)
                 {
                     if (OffersAJunction)
                     {
@@ -158,8 +158,8 @@ namespace CargoFlow.Gameplay
                 Place(_title, 0.46f, 0.97f, 46);
                 Place(_goal, 0.05f, 0.46f, 32);
                 _goal.resizeTextMinSize = 16; // a long goal line shrinks rather than losing its end
-                Place(_status, 0.70f, 0.97f, 40);
-                if (_session.OffersCorners)
+                Place(_status, 0.70f, 0.97f, 32);
+                if (_session.OffersShapes)
                 {
                     PlaceCornerRows();
                 }
@@ -431,7 +431,11 @@ namespace CargoFlow.Gameplay
                 Plain, Ink, 36, out _undoImage, out _undoLabel);
             _undoLabel.text = "UNDO";
             _undoIcon = IconOverWord(_undoLabel, CozySkin.Undo, Ink);
-            _undoButton.onClick.AddListener(() => _session.Undo());
+            _undoButton.onClick.AddListener(() =>
+            {
+                if (OffersUndoAd) WatchForUndo();
+                else _session.Undo();
+            });
 
             Button reset = AddButton(_planRow, "ResetButton", new Vector2(0.53f, 0.08f), new Vector2(0.75f, 0.66f),
                 Plain, Ink, 36, out unusedImage, out unusedLabel);
@@ -447,8 +451,8 @@ namespace CargoFlow.Gameplay
             _runGlow.Init(Pale);
             AddIcon(unusedLabel.rectTransform, CozySkin.Play, Pale, -78f, 40f);
 
-            if (_session.OffersCorners) BuildCornerControls();
-            if (_session.OffersCorners && _session.OffersDiverters && _session.PackageTypes.Count > 0) BuildSortControls();
+            if (_session.OffersShapes) BuildCornerControls();
+            if (_session.OffersShapes && _session.OffersDiverters && _session.PackageTypes.Count > 0) BuildSortControls();
 
             // Run mode row: PAUSE / RESUME and STOP.
             _runRow = NewRect("RunRow", tray);
@@ -730,6 +734,52 @@ namespace CargoFlow.Gameplay
             _undoCount.transform.parent.GetComponent<Image>().color = left.Value > 0 ? CozySkin.KraftLight : Terracotta;
         }
 
+        /// <summary>
+        /// Out of undos with something built: UNDO offers one more for watching an ad, if one is ready. The player
+        /// chooses it; nothing happens unless they tap, and the badge says AD so it is never a surprise.
+        /// </summary>
+        public bool OffersUndoAd => _session.UndosLeft == 0 && _session.Plan.CanUndo &&
+            Economy.StoreServices.CanOfferRewarded(Economy.RewardedOffer.ExtraUndo);
+
+        private void ShowUndoOffer()
+        {
+            _undoLabel.text = "+1 UNDO";
+            _undoLabel.color = Ink;
+            _undoImage.color = Plain;
+            _undoIcon.sprite = CozySkin.Play;
+            _undoIcon.color = Ink;
+            _undoCount.text = "AD";
+            _undoCount.color = Ink;
+            _undoCount.transform.parent.GetComponent<Image>().color = CozySkin.Gold;
+        }
+
+        private void WatchForUndo()
+        {
+            Economy.StoreServices.ShowRewarded(Economy.RewardedOffer.ExtraUndo, earned =>
+            {
+                if (this == null) return;
+                if (earned) _session.GrantUndo();
+                else Refresh();
+            });
+        }
+
+        private RouteProbe _probe;
+
+        /// <summary>
+        /// True when the plan, run as it stands, would deliver every parcel (a silent dry run of the real simulation).
+        /// RUN only breathes then, so a half-finished or wrong route is never invited to run. A test bench that is not
+        /// a level keeps the old rule: something is built.
+        /// </summary>
+        public bool RouteReady
+        {
+            get
+            {
+                if (_run == null || _run.Level == null) return _session.Plan.CanUndo;
+                if (_probe == null) _probe = new RouteProbe(_session, _run.Level);
+                return _probe.Ready;
+            }
+        }
+
         /// <summary>How many undos the UNDO badge shows, or null when it is hidden.</summary>
         public string UndoBadge => _undoCount != null && _undoCount.transform.parent.gameObject.activeSelf ? _undoCount.text : null;
 
@@ -808,7 +858,7 @@ namespace CargoFlow.Gameplay
             image.color = selected ? Picked : Tool;
             image.GetComponent<Outline>().enabled = selected;
             ShowTool(tool, selected);
-            if (OffersPalette) image.GetComponent<Button>().interactable = Offers(tool); // one this board has none of is dim
+            image.GetComponent<Button>().interactable = Offers(tool); // one this board has none of is dim
         }
 
 
@@ -820,6 +870,7 @@ namespace CargoFlow.Gameplay
                 case PlanTool.CrossJunction: return _session.OffersCrossJunctions;
                 case PlanTool.Diverter: return _session.OffersDiverters;
                 case PlanTool.Merger: return _session.OffersMergers;
+                case PlanTool.Corner: return _session.OffersCorners;
                 default: return true;
             }
         }
@@ -892,7 +943,7 @@ namespace CargoFlow.Gameplay
 
             if (!running)
             {
-                if (_session.OffersCorners)
+                if (_session.OffersShapes)
                 {
                     RefreshBelt(PlanTool.Straight, _straightLabel, _straightImage);
                     RefreshBelt(PlanTool.Corner, _cornerLabel, _cornerImage);
@@ -919,9 +970,11 @@ namespace CargoFlow.Gameplay
                     _straightLabel.color = selected ? Ink : Pale;
                     ShowTool(PlanTool.Straight, selected);
                 }
-                _undoButton.interactable = _session.Plan.CanUndo && _session.UndosLeft != 0;
+                bool offer = OffersUndoAd;
+                _undoButton.interactable = _session.Plan.CanUndo && (_session.UndosLeft != 0 || offer);
                 ShowUndosLeft();
-                _runGlow.On = _session.Plan.CanUndo; // something is built: invite a run
+                if (offer) ShowUndoOffer();
+                _runGlow.On = RouteReady; // the route would deliver everything: invite a run
                 SetStatus(_session.Message);
                 _resultPanel.gameObject.SetActive(false);
                 return;

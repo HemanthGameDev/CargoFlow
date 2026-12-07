@@ -26,6 +26,10 @@ namespace CargoFlow.Gameplay.UI
         private RectTransform _card;
         private Text _coins, _note, _adsState;
         private readonly Dictionary<string, Tile> _tiles = new Dictionary<string, Tile>();
+        private SkinPreviewStudio _studio;
+
+        /// <summary>The 3D preview studio while the shop is open in Play Mode (null in tests or with no parcel model).</summary>
+        public SkinPreviewStudio Studio => _studio;
 
         private sealed class Tile
         {
@@ -79,6 +83,7 @@ namespace CargoFlow.Gameplay.UI
         private void OnDestroy()
         {
             if (_open == this) _open = null;
+            if (_studio != null) Destroy(_studio.gameObject);
         }
 
         private void Update()
@@ -135,8 +140,9 @@ namespace CargoFlow.Gameplay.UI
                 switch (outcome)
                 {
                     case PurchaseOutcome.Purchased: Say("Ads removed. Thank you!"); break;
-                    case PurchaseOutcome.Unavailable: Say("The store opens with the store release."); break;
+                    case PurchaseOutcome.Unavailable: Say("The store is not open on this device yet. Nothing was charged."); break;
                     case PurchaseOutcome.Cancelled: Say("No purchase made."); break;
+                    case PurchaseOutcome.Pending: Say("Payment pending. Ads go once the store confirms it."); break;
                     default: Say("The purchase did not go through. Nothing was charged."); break;
                 }
                 Refresh();
@@ -171,6 +177,7 @@ namespace CargoFlow.Gameplay.UI
             gameObject.AddComponent<GraphicRaycaster>();
             if (Application.isPlaying) _audio = FeelAudio.Create(transform, false);
 
+            _studio = SkinPreviewStudio.Create(); // 3D pictures of the parcel in each skin; null keeps the flat icons
             Image dim = CozySkin.AddImage((RectTransform)transform, "Dim", null, new Color(CozySkin.Ink.r, CozySkin.Ink.g, CozySkin.Ink.b, 0.6f), Vector2.zero, Vector2.one);
             dim.raycastTarget = true;
 
@@ -233,6 +240,25 @@ namespace CargoFlow.Gameplay.UI
             Button done = WideButton("DoneButton", CozySkin.Check, "DONE", CozySkin.Go, new Vector2(250f, 40f), 360f, out _);
             done.onClick.AddListener(Close);
 
+            // where the player's region asks for it, a way back to their ad privacy choices
+            if (StoreServices.Ads.PrivacyOptionsRequired)
+            {
+                RectTransform link = CozySkin.NewRect("PrivacyLink", _card);
+                link.anchorMin = link.anchorMax = link.pivot = new Vector2(1f, 1f);
+                link.sizeDelta = new Vector2(250f, 40f);
+                link.anchoredPosition = new Vector2(-40f, -116f);
+                Image linkFace = link.gameObject.AddComponent<Image>();
+                linkFace.color = new Color(1f, 1f, 1f, 0f);
+                Button privacy = link.gameObject.AddComponent<Button>();
+                privacy.targetGraphic = linkFace;
+                Label(link, "Text", "AD PRIVACY", 26, CozySkin.Teal);
+                privacy.onClick.AddListener(() =>
+                {
+                    Tap();
+                    StoreServices.Ads.ShowPrivacyOptions(Refresh);
+                });
+            }
+
             Refresh();
             if (Application.isPlaying && !FeelSettings.ReducedMotion) FeelTweens.PopIn(_card, 0.85f, 0.25f);
         }
@@ -250,10 +276,25 @@ namespace CargoFlow.Gameplay.UI
             tile.Face.type = Image.Type.Sliced;
             tile.Face.raycastTarget = false;
 
-            // the parcel in its dye
-            Image box = CozySkin.AddImage(root, "Parcel", CozySkin.Box, skin.Dye, new Vector2(0.26f, 0.5f), new Vector2(0.74f, 0.94f));
-            box.preserveAspect = true;
-            box.raycastTarget = false;
+            // the parcel in its dye: a 3D picture of the real parcel model when the studio is up, else a flat icon
+            Texture picture = _studio != null ? _studio.TextureOf(skin) : null;
+            if (picture != null)
+            {
+                RectTransform view = CozySkin.NewRect("Parcel3D", root);
+                view.anchorMin = new Vector2(0.12f, 0.47f);
+                view.anchorMax = new Vector2(0.88f, 0.99f);
+                view.offsetMin = view.offsetMax = Vector2.zero;
+                var raw = view.gameObject.AddComponent<RawImage>();
+                raw.texture = picture;
+                raw.raycastTarget = false;
+                view.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            }
+            else
+            {
+                Image box = CozySkin.AddImage(root, "Parcel", CozySkin.Box, skin.Dye, new Vector2(0.26f, 0.5f), new Vector2(0.74f, 0.94f));
+                box.preserveAspect = true;
+                box.raycastTarget = false;
+            }
             Text name = Label(root, "Name", skin.Name.ToUpperInvariant(), 24, CozySkin.Marker);
             name.rectTransform.anchorMin = new Vector2(0.04f, 0.36f);
             name.rectTransform.anchorMax = new Vector2(0.96f, 0.5f);
@@ -283,6 +324,7 @@ namespace CargoFlow.Gameplay.UI
             if (_coins == null) return;
             _coins.text = Wallet.Balance.ToString("N0");
             string worn = CargoSkins.Equipped.Id;
+            if (_studio != null) _studio.SetLive(worn); // the parcel being worn turns on its tile
             foreach (CargoSkin skin in CargoSkins.All)
             {
                 Tile tile = _tiles[skin.Id];

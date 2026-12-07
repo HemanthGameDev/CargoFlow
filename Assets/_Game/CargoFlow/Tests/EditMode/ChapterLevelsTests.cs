@@ -21,7 +21,7 @@ namespace CargoFlow.Tests
 
         // ---------- Level 05: Two Doors ----------
 
-        private static BuildPlan TwoDoors(bool withDiverter = true)
+        internal static BuildPlan TwoDoors(bool withDiverter = true)
         {
             var plan = Level05_TwoDoors.Definition().CreatePlan();
             Place(plan, 1, 2, PieceKind.Straight, Side.West, Side.East);
@@ -50,7 +50,7 @@ namespace CargoFlow.Tests
 
         // ---------- Level 06: Side Road ----------
 
-        private static BuildPlan SideRoad(bool withMerger = true)
+        internal static BuildPlan SideRoad(bool withMerger = true)
         {
             var plan = Level06_SideRoad.Definition().CreatePlan();
             Place(plan, 1, 3, PieceKind.Straight, Side.West, Side.East);
@@ -78,7 +78,7 @@ namespace CargoFlow.Tests
 
         // ---------- Level 07: Sort It Out ----------
 
-        private static BuildPlan SortItOut(bool sortB = true)
+        internal static BuildPlan SortItOut(bool sortB = true)
         {
             var plan = Level07_SortItOut.Definition().CreatePlan();
             Place(plan, 1, 2, PieceKind.Straight, Side.West, Side.East);
@@ -110,7 +110,7 @@ namespace CargoFlow.Tests
 
         // ---------- Level 08: Rush Hour ----------
 
-        private static BuildPlan RushHour(bool sortA = true)
+        internal static BuildPlan RushHour(bool sortA = true)
         {
             var plan = Level08_RushHour.Definition().CreatePlan();
             Place(plan, 1, 3, PieceKind.Straight, Side.West, Side.East);

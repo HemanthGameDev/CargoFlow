@@ -1,0 +1,19 @@
+{
+    "name": "CargoFlow.Monetization.Editor",
+    "rootNamespace": "CargoFlow.Monetization.EditorTools",
+    "references": [
+        "CargoFlow.Monetization",
+        "CargoFlow.Gameplay"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

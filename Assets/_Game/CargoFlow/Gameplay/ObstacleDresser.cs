@@ -1,14 +1,17 @@
+using System;
 using System.Collections.Generic;
 using CargoFlow.Simulation;
 using CargoFlow.Simulation.Planning;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace CargoFlow.Gameplay
 {
     /// <summary>
-    /// Stacks of crates on a pallet on every obstacle cell of the level (chapter 3), built when the level starts so any
-    /// level scene shows its own obstacles without being rebuilt. The boxes are copies of the scene's own parcel model
-    /// (the owner's art, only instanced and scaled), so they read as stock that was left in the way.
+    /// The obstacles on a level's blocked cells, built when the level starts so any level scene shows its own obstacles
+    /// without being rebuilt. Crates are stacks of copies of the scene's own parcel model (the owner's art, only instanced
+    /// and scaled) on a pallet. Barriers, oil drums and cones are the Blender models in
+    /// Art/CF_Obstacles_v001/Resources/CargoFlowObstacles, painted at runtime in the game's palette by material name.
     /// </summary>
     public static class ObstacleDresser
     {
@@ -19,8 +22,13 @@ namespace CargoFlow.Gameplay
 
         private static readonly Color Wood = new Color32(0xB0, 0x7A, 0x45, 0xFF);
 
-        /// <summary>Builds the stacks under the board root. Returns the obstacles' parent, or null when there are none.</summary>
-        public static Transform Dress(Transform board, PlanSetup setup, float floor)
+        public const string ModelFolder = "CargoFlowObstacles/";
+
+        /// <summary>
+        /// Builds the obstacles under the board root, each cell in the look <paramref name="look"/> gives it (crates when
+        /// none). Returns the obstacles' parent, or null when there are none.
+        /// </summary>
+        public static Transform Dress(Transform board, PlanSetup setup, float floor, Func<GridPos, ObstacleLook> look = null)
         {
             var cells = new List<GridPos>(setup.Obstacles);
             if (cells.Count == 0) return null;
@@ -29,11 +37,83 @@ namespace CargoFlow.Gameplay
 
             var root = new GameObject(RootName).transform;
             root.SetParent(board, false);
-            GameObject box = BoxTemplate(board);
-            Material wood = Lit(Wood);
-            foreach (GridPos cell in cells) Stack(root, cell, floor, box, wood);
+            GameObject box = null;
+            Material wood = null;
+            var painted = new Dictionary<string, Material>();
+            foreach (GridPos cell in cells)
+            {
+                ObstacleLook kind = look != null ? look(cell) : ObstacleLook.Crates;
+                if (kind != ObstacleLook.Crates && Model(root, cell, floor, kind, painted) != null) continue;
+                if (wood == null)
+                {
+                    box = BoxTemplate(board);
+                    wood = Lit(Wood);
+                }
+                Stack(root, cell, floor, box, wood);
+            }
             if (box != null) Discard(box);
             return root;
+        }
+
+        /// <summary>The Blender model's resource name for a look, or null for crates.</summary>
+        public static string ModelName(ObstacleLook look)
+        {
+            switch (look)
+            {
+                case ObstacleLook.Barrier: return "CF_Obstacle_Barrier_v001";
+                case ObstacleLook.Drums: return "CF_Obstacle_Drums_v001";
+                case ObstacleLook.Cones: return "CF_Obstacle_Cones_v001";
+                default: return null;
+            }
+        }
+
+        /// <summary>The game's palette for the models' material slots (named CF_Obs_&lt;role&gt; in Blender).</summary>
+        public static Color Paint(string materialName)
+        {
+            string role = materialName ?? string.Empty;
+            int cut = role.IndexOf(" (", StringComparison.Ordinal);
+            if (cut >= 0) role = role.Substring(0, cut);
+            if (role.StartsWith("CF_Obs_", StringComparison.Ordinal)) role = role.Substring("CF_Obs_".Length);
+            switch (role)
+            {
+                case "Yellow": return new Color32(0xF2, 0xC2, 0x30, 0xFF);   // CozySkin.Safety
+                case "Ink": return new Color32(0x23, 0x39, 0x3B, 0xFF);
+                case "Steel": return new Color32(0x3E, 0x5E, 0x62, 0xFF);
+                case "Orange": return new Color32(0xD9, 0x69, 0x3A, 0xFF);
+                case "White": return new Color32(0xFB, 0xF5, 0xE8, 0xFF);    // CozySkin.Paper
+                case "Wood": return Wood;
+                case "Teal": return new Color32(0x3F, 0x6F, 0x73, 0xFF);
+                case "Red": return new Color32(0xC8, 0x6F, 0x4A, 0xFF);      // CozySkin.Terracotta
+                default: return Color.white;
+            }
+        }
+
+        private static Transform Model(Transform root, GridPos cell, float floor, ObstacleLook look, Dictionary<string, Material> painted)
+        {
+            string name = ModelName(look);
+            GameObject model = name != null ? Resources.Load<GameObject>(ModelFolder + name) : null;
+            if (model == null) return null;
+            GridMapper.CellCenter(cell, out float x, out float z);
+            GameObject copy = Object.Instantiate(model, root, false);
+            copy.name = look + "_" + cell.X + "_" + cell.Y;
+            copy.transform.position = new Vector3(x, floor, z);
+            // turned a little differently on each cell, so a row of them does not look stamped; a barrier always shows
+            // its striped face to the camera (side on, it reads as a thin post)
+            float turn = look == ObstacleLook.Barrier ? 0f : (cell.X * 37 + cell.Y * 71) % 2 * 90f;
+            copy.transform.rotation = Quaternion.Euler(0f, turn + ((cell.X + cell.Y) % 2 == 0 ? 5f : -6f), 0f);
+            foreach (Collider c in copy.GetComponentsInChildren<Collider>(true)) Discard(c); // decoration only: taps go to the board
+            foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] slots = r.sharedMaterials;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    string key = slots[i] != null ? slots[i].name : string.Empty;
+                    if (!painted.TryGetValue(key, out Material m)) painted[key] = m = Lit(Paint(key));
+                    if (m != null) slots[i] = m;
+                }
+                r.sharedMaterials = slots;
+            }
+            return copy.transform;
         }
 
         private static void Stack(Transform root, GridPos cell, float floor, GameObject box, Material wood)
@@ -115,6 +195,13 @@ namespace CargoFlow.Gameplay
             model.transform.localScale *= k;
             model.transform.localPosition = new Vector3(-bounds.center.x * k, -bounds.min.y * k, -bounds.center.z * k);
             return holder;
+        }
+
+        private static void Discard(Object target)
+        {
+            if (target == null) return;
+            if (Application.isPlaying) Object.Destroy(target);
+            else Object.DestroyImmediate(target);
         }
 
         private static void Discard(GameObject go)

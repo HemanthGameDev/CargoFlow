@@ -67,8 +67,9 @@ namespace CargoFlow.Gameplay
                 root.GetComponent<ConveyorVisualSet>(),            // optional: null keeps the procedural belts
                 style);
 
-            // chapter 3: crates on the obstacle cells
-            ObstacleDresser.Dress(root, session.Plan.Setup, view.FloorHeight);
+            // chapters 3 and 4: crates, barriers, drums and cones on the obstacle cells
+            LevelSpec spec = AuthoredLevels.Spec(level.Id);
+            ObstacleDresser.Dress(root, session.Plan.Setup, view.FloorHeight, spec != null ? spec.LookOf : (System.Func<CargoFlow.Simulation.GridPos, ObstacleLook>)null);
 
             // the parcels wear the cargo skin chosen in the shop (a dye through property blocks; the art is untouched)
             Economy.SkinPainter.Paint(root, Economy.CargoSkins.Equipped);

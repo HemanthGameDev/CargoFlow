@@ -55,11 +55,26 @@ namespace CargoFlow.Gameplay.Tutorial
     public sealed class PieceLesson
     {
         private readonly PlanSession _session;
+        private readonly System.Func<bool> _routeReady;
+        private bool _allPlaced;
 
-        public PieceLesson(PlanSession session, LessonHint hint)
+        /// <param name="routeReady">
+        /// Says whether the plan would deliver every parcel (<see cref="RouteProbe"/>). When given, the lesson points at RUN
+        /// only then, never merely because the tray is empty. Without it, an empty tray counts as ready.
+        /// </param>
+        public PieceLesson(PlanSession session, LessonHint hint, System.Func<bool> routeReady = null)
         {
             _session = session;
             Hint = hint;
+            _routeReady = routeReady;
+        }
+
+        // RUN is pointed at only when the route is properly finished.
+        private LessonStage RouteStage(BuildPlan plan)
+        {
+            _allPlaced = PiecesLeft(plan) == 0;
+            bool ready = _routeReady != null ? _routeReady() : _allPlaced;
+            return ready ? LessonStage.PressRun : LessonStage.FinishRoute;
         }
 
         public LessonHint Hint { get; }
@@ -108,12 +123,12 @@ namespace CargoFlow.Gameplay.Tutorial
             {
                 if (Hint.SortType != null && onSpot.Sort != null && onSpot.Sort.TurnFor(Hint.SortType) != Hint.SortTo)
                     return Stage = _session.SelectedPiece == Hint.Cell ? LessonStage.SetSort : LessonStage.SelectSorter;
-                return Stage = PiecesLeft(plan) == 0 ? LessonStage.PressRun : LessonStage.FinishRoute;
+                return Stage = RouteStage(plan);
             }
 
             // the piece went somewhere else, or the spot is taken: the player is finding their own way
             if (plan.GetRemaining(Hint.Kind) <= 0 || onSpot != null)
-                return Stage = PiecesLeft(plan) == 0 ? LessonStage.PressRun : LessonStage.FinishRoute;
+                return Stage = RouteStage(plan);
 
             PlanTool tool = ToolOf(Hint.Kind);
             if (_session.SelectedTool != tool) return Stage = LessonStage.PickPiece;
@@ -161,7 +176,7 @@ namespace CargoFlow.Gameplay.Tutorial
                 case LessonStage.PlacePiece: return "Lay your " + name + " on the glowing spot";
                 case LessonStage.SelectSorter: return "Tap your " + name + " to set where each type goes";
                 case LessonStage.SetSort: return "Send type " + Hint.SortType + " " + (Hint.SortTo == SortTurn.Right ? "RIGHT" : "LEFT");
-                case LessonStage.FinishRoute: return "Great! Now finish the route";
+                case LessonStage.FinishRoute: return _allPlaced ? "Almost! Check where each belt points" : "Great! Now finish the route";
                 case LessonStage.PressRun: return "All set. Press RUN!";
                 case LessonStage.Watch: return "Watch it go...";
                 case LessonStage.TryAgain: return "Not quite! Tap EDIT ROUTE and try again";

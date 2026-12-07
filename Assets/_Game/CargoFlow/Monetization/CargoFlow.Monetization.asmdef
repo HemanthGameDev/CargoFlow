@@ -1,0 +1,20 @@
+{
+    "name": "CargoFlow.Monetization",
+    "rootNamespace": "CargoFlow.Monetization",
+    "references": [
+        "CargoFlow.Gameplay",
+        "Unity.Purchasing"
+    ],
+    "includePlatforms": [
+        "Android",
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

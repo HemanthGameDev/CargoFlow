@@ -88,14 +88,27 @@ namespace CargoFlow.Simulation.Planning
 
         public int UndosUsed { get; private set; }
 
+        /// <summary>Extra undos given for this plan (a reward the player chose to earn); gone after the next run.</summary>
+        public int BonusUndos { get; private set; }
+
         /// <summary>Undos still allowed for this plan, or null when unlimited.</summary>
-        public int? UndosLeft => UndoLimit.HasValue ? System.Math.Max(0, UndoLimit.Value - UndosUsed) : (int?)null;
+        public int? UndosLeft => UndoLimit.HasValue ? System.Math.Max(0, UndoLimit.Value + BonusUndos - UndosUsed) : (int?)null;
 
         /// <summary>Back from a run: the next plan gets its full number of undos again.</summary>
         public void RefillUndos()
         {
-            if (UndosUsed == 0) return;
+            if (UndosUsed == 0 && BonusUndos == 0) return;
             UndosUsed = 0;
+            BonusUndos = 0;
+            RaiseChanged();
+        }
+
+        /// <summary>One more undo for this plan. Does nothing on a level without an undo limit.</summary>
+        public void GrantUndo()
+        {
+            if (!UndoLimit.HasValue) return;
+            BonusUndos++;
+            Message = "One more undo! " + UndosLeftText(UndosLeft.Value);
             RaiseChanged();
         }
 
@@ -130,8 +143,15 @@ namespace CargoFlow.Simulation.Planning
         /// <summary>The level hands out mergers, so their control is offered.</summary>
         public bool OffersMergers => _plan.Setup.MergerCount > 0;
 
+        /// <summary>
+        /// The level hands out more than plain straight belts (corners, junctions, diverters or mergers), so it gets the
+        /// full tool set: a control per piece, ROTATE, and placed pieces that can be selected and edited. A level with
+        /// diverters or mergers but no corners needs these as much as one with corners.
+        /// </summary>
+        public bool OffersShapes => OffersCorners || OffersJunctions || OffersCrossJunctions || OffersDiverters || OffersMergers;
+
         /// <summary>Placed pieces can be selected and edited: on the levels that have a Rotate control.</summary>
-        public bool EditsPlacedPieces => OffersCorners;
+        public bool EditsPlacedPieces => OffersShapes;
         /// <summary>The cell of the placed piece being edited, or null.</summary>
         public GridPos? SelectedPiece => _selected;
 
@@ -310,7 +330,7 @@ namespace CargoFlow.Simulation.Planning
             _selected = null;
             _tool = tool;
             if (tool == PlanTool.None) Message = "Tool deselected.";
-            else if (OffersCorners) Message = PlanFeedback.Name(KindOf(tool)) + " selected: " + OrientationText(tool) + ". Tap a highlighted cell.";
+            else if (OffersShapes) Message = PlanFeedback.Name(KindOf(tool)) + " selected: " + OrientationText(tool) + ". Tap a highlighted cell.";
             else Message = KindOf(tool) + " belt selected. Tap a highlighted cell.";
             Acted?.Invoke(PlanAction.SelectTool, null, PlanResult.Ok);
             RaiseChanged();
@@ -350,7 +370,7 @@ namespace CargoFlow.Simulation.Planning
             else if (_tool == PlanTool.None)
             {
                 outcome = TapOutcome.NoToolSelected;
-                Message = OffersCorners ? "Select Straight or Corner first." : "Select the Straight belt first.";
+                Message = OffersShapes ? "Pick a piece first." : "Select the Straight belt first.";
             }
             else
             {
@@ -385,7 +405,7 @@ namespace CargoFlow.Simulation.Planning
             {
                 _selected = cell;
                 Message = piece.Sort != null ? PlanFeedback.SorterSelected
-                    : PlanFeedback.Name(piece.Kind) + " selected. ROTATE turns it, UNDO removes it.";
+                    : PlanFeedback.Name(piece.Kind) + " picked: ROTATE or REMOVE.";
                 outcome = TapOutcome.Selected;
                 return true;
             }

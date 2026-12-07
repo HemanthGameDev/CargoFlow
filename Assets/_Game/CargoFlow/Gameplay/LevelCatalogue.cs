@@ -39,7 +39,7 @@ namespace CargoFlow.Gameplay
         }
 
         /// <summary>The chapters' names, by chapter number (1-based).</summary>
-        public static readonly string[] ChapterNames = { "", "Learn the Ropes", "On the Job", "Rough Floors" };
+        public static readonly string[] ChapterNames = { "", "Learn the Ropes", "On the Job", "Rough Floors", "The Big Floor" };
 
         public static string ChapterName(int chapter)
         {
@@ -65,6 +65,14 @@ namespace CargoFlow.Gameplay
             Authored(15, LevelId.Level15Stockroom),
             Authored(16, LevelId.Level16RushOrder),
             Authored(17, LevelId.Level17NightShift),
+            Authored(18, LevelId.Level18WideOpen),
+            Authored(19, LevelId.Level19LongWayRound),
+            Authored(20, LevelId.Level20SortTheFloor),
+            Authored(21, LevelId.Level21MeetingPoint),
+            Authored(22, LevelId.Level22ThreeBays),
+            Authored(23, LevelId.Level23DetourAhead),
+            Authored(24, LevelId.Level24BothEnds),
+            Authored(25, LevelId.Level25FullHouse),
         };
 
         private static Entry Authored(int number, LevelId level)

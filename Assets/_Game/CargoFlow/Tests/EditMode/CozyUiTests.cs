@@ -110,7 +110,7 @@ namespace CargoFlow.Tests
         [Test]
         public void Journey_RunsLevelOneToEight_EachInItsOwnScene()
         {
-            Assert.AreEqual(17, LevelCatalogue.Count, "three chapters: 8 + 5 + 4");
+            Assert.AreEqual(25, LevelCatalogue.Count, "four chapters: 8 + 5 + 4 + 8");
             LevelId[] order =
             {
                 LevelId.Level01, LevelId.Level02FirstTurn, LevelId.Level03ChooseYourRoute, LevelId.Level04TheCrossroad,
@@ -311,7 +311,7 @@ namespace CargoFlow.Tests
             var stars = LevelCatalogue.Levels.Where(e => e.Chapter == 1).ToDictionary(e => e.Id, e => 2);
             HomeMenu menu = HomeMenu.Create(id => stars.TryGetValue(id, out int s) ? s : 0);
             _made.Add(menu.gameObject);
-            Assert.AreEqual(3, menu.ChapterCount);
+            Assert.AreEqual(4, menu.ChapterCount);
             Assert.AreEqual(2, menu.Chapter, "the next level to play is the first of chapter 2");
             StringAssert.Contains("ON THE JOB", menu.ChapterTitle);
             Transform track = menu.transform.Find("SafeArea/LevelsBottom/Track");
@@ -324,9 +324,8 @@ namespace CargoFlow.Tests
             Assert.IsFalse(top.Find("ChapterPrev").GetComponent<Button>().interactable, "no chapter before the first");
             Assert.AreEqual(1, LevelCatalogue.Levels[menu.Selected].Chapter, "a level of the page shown is chosen");
 
-            top.Find("ChapterNext").GetComponent<Button>().onClick.Invoke();
-            top.Find("ChapterNext").GetComponent<Button>().onClick.Invoke();
-            Assert.AreEqual(3, menu.Chapter, "a locked chapter can still be looked at");
+            for (int i = 0; i < 3; i++) top.Find("ChapterNext").GetComponent<Button>().onClick.Invoke();
+            Assert.AreEqual(4, menu.Chapter, "a locked chapter can still be looked at");
             Assert.IsTrue(menu.IsLocked(LevelCatalogue.Levels.Count - 1));
             Assert.AreEqual(2, LevelCatalogue.Levels[menu.Selected].Chapter, "but nothing locked is chosen");
             Assert.IsFalse(top.Find("ChapterNext").GetComponent<Button>().interactable);

@@ -19,7 +19,8 @@ namespace CargoFlow.EditorTools
     /// are moved, turned, copied or removed to stand where the level's sources, docks and scanner belt are; every parcel
     /// in the manifest gets its own scene object waiting at its source; the bench component is replaced by a
     /// LevelSelection. The machines' models are not changed, only placed. The test room is only read.
-    /// Menu: CargoFlow ▸ Levels ▸ Build Level Scenes (05 onwards). Rebuilding replaces those scene files and puts them in the build.
+    /// Menu: CargoFlow ▸ Levels ▸ Build Level Scenes (05 onwards), or one chapter. Rebuilding replaces those scene files
+    /// and puts them in the build. Boards wider than the room's 5 x 5 are fitted by <see cref="FitBoard"/>.
     /// </summary>
     public static class CF_LevelSceneBuilder
     {
@@ -52,6 +53,20 @@ namespace CargoFlow.EditorTools
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/_Game/CargoFlow/Scenes", "Levels");
             var report = new List<string>();
             foreach (LevelSpec spec in AuthoredLevels.Specs) report.Add(Build(spec.Level));
+            AddToBuild();
+            return string.Join("; ", report);
+        }
+
+        [MenuItem("CargoFlow/Levels/Build Chapter 4 Scenes (The Big Floor)")]
+        public static void BuildChapterFourMenu() { Debug.Log("[Cargo Flow] " + BuildChapter(4)); }
+
+        /// <summary>Builds only one chapter's authored levels, leaving every other scene as it is.</summary>
+        public static string BuildChapter(int chapter)
+        {
+            if (EditorApplication.isPlaying) return "Stop Play Mode first.";
+            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/_Game/CargoFlow/Scenes", "Levels");
+            var report = new List<string>();
+            foreach (LevelSpec spec in AuthoredLevels.Specs.Where(s => s.Chapter == chapter)) report.Add(Build(spec.Level));
             AddToBuild();
             return string.Join("; ", report);
         }
@@ -98,6 +113,10 @@ namespace CargoFlow.EditorTools
             GameObject[] roots = scene.GetRootGameObjects();
             GameObject board = roots.Single(r => r.name == "CargoFlowPrototype");
             Transform markers = board.transform.Find("Level");
+            FitBoard(board.transform, roots, setup.Width, setup.Height);
+
+            // mergers wear the owner's merger model (the test room has no merger, so its slot is empty)
+            UseMergerArt(board);
 
             // the board plays this level, not a bench case
             Object.DestroyImmediate(board.GetComponent<DiverterTestBench>());
@@ -203,6 +222,124 @@ namespace CargoFlow.EditorTools
                 SetArray(mustSee, seen);
                 frame.ApplyModifiedPropertiesWithoutUndo();
             }
+        }
+
+        /// <summary>The merger prefab built from the owner's CF_Merger_v001.fbx (used unchanged).</summary>
+        public const string MergerPrefabPath = "Assets/_Game/CargoFlow/Prefabs/PF_CF_Merger.prefab";
+
+        /// <summary>
+        /// Puts the merger art on the board's <see cref="ConveyorVisualSet"/> when its slot is empty, so mergers are drawn
+        /// with CF_Merger_v001 instead of the procedural stand-in. Returns true when the slot was changed.
+        /// </summary>
+        public static bool UseMergerArt(GameObject board)
+        {
+            var visuals = board != null ? board.GetComponent<ConveyorVisualSet>() : null;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MergerPrefabPath);
+            if (visuals == null || prefab == null || visuals.MergerPrefab == prefab) return false;
+            var set = new SerializedObject(visuals);
+            set.FindProperty("mergerPrefab").objectReferenceValue = prefab;
+            set.ApplyModifiedPropertiesWithoutUndo();
+            return true;
+        }
+
+        /// <summary>
+        /// Gives every level scene that is already built the merger art, without rebuilding it (only that one slot
+        /// changes). Menu: CargoFlow ▸ Levels ▸ Use Merger Art In Level Scenes.
+        /// </summary>
+        [MenuItem("CargoFlow/Levels/Use Merger Art In Level Scenes")]
+        public static void UseMergerArtMenu() { Debug.Log("[Cargo Flow] " + UseMergerArtInLevelScenes()); }
+
+        public static string UseMergerArtInLevelScenes()
+        {
+            if (EditorApplication.isPlaying) return "Stop Play Mode first.";
+            var report = new List<string>();
+            Scene active = SceneManager.GetActiveScene();
+            foreach (LevelId level in Levels)
+            {
+                string path = ScenePath(level);
+                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null) { report.Add(level + " missing"); continue; }
+                Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+                try
+                {
+                    GameObject board = scene.GetRootGameObjects().FirstOrDefault(r => r.name == "CargoFlowPrototype");
+                    if (!UseMergerArt(board)) { report.Add(level + " unchanged"); continue; }
+                    EditorSceneManager.MarkSceneDirty(scene);
+                    report.Add(level + (EditorSceneManager.SaveScene(scene) ? " merger art" : " NOT saved"));
+                }
+                finally
+                {
+                    if (active.IsValid() && scene != active) EditorSceneManager.CloseScene(scene, true);
+                }
+            }
+            return string.Join("; ", report);
+        }
+
+        /// <summary>The test room is made for a 5 x 5 board.</summary>
+        public const int RoomBoard = 5;
+
+        /// <summary>
+        /// Sizes the board to the level: a floor tile per cell, the floor surface, the (hidden) tray and rims the camera
+        /// frames, and the table under it; a wider board moves the room so the board stays in the middle of its floor.
+        /// A 5 x 5 level is left exactly as the test room has it.
+        /// </summary>
+        public static void FitBoard(Transform board, GameObject[] roots, int width, int height)
+        {
+            if (width == RoomBoard && height == RoomBoard) return;
+            float cx = (width - 1) * 0.5f, cz = (height - 1) * 0.5f;
+
+            Transform cells = board.Find("Board/Cells");
+            Transform template = cells.Find("Cell_0_0");
+            var keep = new HashSet<Transform>();
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    string name = "Cell_" + x + "_" + y;
+                    Transform cell = cells.Find(name);
+                    if (cell == null)
+                    {
+                        cell = Object.Instantiate(template.gameObject, cells).transform;
+                        cell.name = name;
+                    }
+                    cell.localPosition = new Vector3(x, template.localPosition.y, y);
+                    keep.Add(cell);
+                }
+            }
+            foreach (Transform cell in cells.Cast<Transform>().ToList())
+                if (!keep.Contains(cell)) Object.DestroyImmediate(cell.gameObject);
+
+            Transform floor = board.Find("Board/FloorSurface");
+            if (floor != null)
+            {
+                floor.localPosition = new Vector3(cx, floor.localPosition.y, cz);
+                floor.localScale = new Vector3(width, floor.localScale.y, height);
+            }
+
+            Transform environment = board.Find("Environment");
+            Fit(environment.Find("Table"), cx, cz, width + 5f, height + 5f);
+            Fit(environment.Find("TrayBase"), cx, cz, width + 0.2f, height + 0.2f);
+            Place(environment.Find("Rim_North"), cx, height - 1 + 0.65f, width + 0.6f, null);
+            Place(environment.Find("Rim_South"), cx, -0.65f, width + 0.6f, null);
+            Place(environment.Find("Rim_East"), width - 1 + 0.65f, cz, null, height);
+            Place(environment.Find("Rim_West"), -0.65f, cz, null, height);
+
+            // the room (walls, windows, shelves) is centred on the bigger board
+            var shift = new Vector3(cx - (RoomBoard - 1) * 0.5f, 0f, cz - (RoomBoard - 1) * 0.5f);
+            foreach (GameObject root in roots.Where(r => r.name == "factory_v2")) root.transform.position += shift;
+        }
+
+        private static void Fit(Transform t, float x, float z, float sizeX, float sizeZ)
+        {
+            if (t == null) return;
+            t.localPosition = new Vector3(x, t.localPosition.y, z);
+            t.localScale = new Vector3(sizeX, t.localScale.y, sizeZ);
+        }
+
+        private static void Place(Transform t, float x, float z, float? sizeX, float? sizeZ)
+        {
+            if (t == null) return;
+            t.localPosition = new Vector3(x, t.localPosition.y, z);
+            t.localScale = new Vector3(sizeX ?? t.localScale.x, t.localScale.y, sizeZ ?? t.localScale.z);
         }
 
         // the scanner stands on the level's documented scanner cell

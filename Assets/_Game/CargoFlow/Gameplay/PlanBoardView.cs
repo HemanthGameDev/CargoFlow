@@ -282,7 +282,7 @@ namespace CargoFlow.Gameplay
             _beltRoot.SetParent(boardRoot, false);
             var highlightRoot = new GameObject("PlayerHighlights").transform;
             highlightRoot.SetParent(boardRoot, false);
-            if (session.OffersCorners)
+            if (session.OffersShapes)
             {
                 _previewRoot = new GameObject("PlacementPreview").transform;
                 _previewRoot.SetParent(boardRoot, false);

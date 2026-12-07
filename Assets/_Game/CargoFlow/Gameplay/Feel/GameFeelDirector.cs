@@ -87,6 +87,7 @@ namespace CargoFlow.Gameplay.Feel
             director.BuildSoundToggle();
             director.BuildMenuButton();
             director.BuildSettingsButton();
+            director.BuildCoinPurse();
             CozyAtmosphere.Create(go.transform, camera, director.BoardBounds());
             return director;
         }
@@ -327,6 +328,9 @@ namespace CargoFlow.Gameplay.Feel
             int coins = levelId != null ? Economy.CoinRewards.ForStars(before, rating.Stars) : 0;
             if (coins > 0) Economy.Wallet.Add(coins);
             LastCoins = coins;
+            // the wallet is paid at once (nothing is lost if the app closes); the purse catches up as the coins land
+            if (_purse != null) _purse.Show(Economy.Wallet.Balance - coins);
+            if (levelId != null) Economy.StoreServices.Pacing.NoteWin();
             DeliveryLedger ledger = _run.Session.Ledger;
             ScoreBreakdown score = ScoreRules.Score(ledger, _failedRuns, RunRating.UnplacedPieces(_session.Plan));
             LastScore = score;
@@ -336,8 +340,43 @@ namespace CargoFlow.Gameplay.Feel
 
             _audio.Play(Sfx.Win, 0.9f, 1f, 0f);
             _camera.PushIn(2.2f, 1.4f);
-            if (!FeelSettings.ReducedMotion) _particles.ConfettiOver(BoardBounds());
+            if (!FeelSettings.ReducedMotion)
+            {
+                _particles.ConfettiOver(BoardBounds());
+                FireReceiverCannons();
+            }
             ShowCard(rating, newBest, score, ledger, coins);
+        }
+
+        /// <summary>
+        /// Party poppers from both sides of every receiver: two volleys, left then right, shot up and outwards beside the
+        /// opening the parcels came in by.
+        /// </summary>
+        private void FireReceiverCannons()
+        {
+            foreach (DockConfig dock in _session.Plan.Setup.Docks)
+            {
+                Vector3 centre = CellWorld(dock.Position) + Vector3.up * 0.55f;
+                for (int side = 0; side < 2; side++)
+                {
+                    var across = (Side)(((int)dock.Entry + (side == 0 ? 1 : 3)) & 3);
+                    Vector3 outwards = CellWorld(dock.Position.Step(across)) - CellWorld(dock.Position);
+                    outwards.y = 0f;
+                    if (outwards.sqrMagnitude > 0f) outwards.Normalize();
+                    Vector3 mouth = centre + outwards * 0.45f;
+                    Vector3 aim = outwards * 0.55f + Vector3.up;
+                    for (int volley = 0; volley < 2; volley++)
+                    {
+                        float delay = volley * 0.45f + side * 0.12f;
+                        FeelTweens.Run(this, 0.01f, t => { }, delay, () =>
+                        {
+                            if (_particles == null) return;
+                            _particles.ConfettiCannon(mouth, aim);
+                            _audio.Play(Sfx.Release, 0.45f, 1.35f + Random.Range(-0.08f, 0.08f), 0f);
+                        });
+                    }
+                }
+            }
         }
 
         private void Regret()
@@ -440,7 +479,7 @@ namespace CargoFlow.Gameplay.Feel
 
             // what to do next: the next level (or the map after the last one), and the map
             _next = AddCardButton("NextButton", new Vector2(0.06f, 0.035f), new Vector2(0.72f, 0.19f), CozySkin.Go, CardCream, out _nextLabel);
-            _next.onClick.AddListener(GoNext);
+            _next.onClick.AddListener(() => LeaveWon(GoNext));
             _nextGlow = _next.gameObject.AddComponent<GlowPulse>();
             _nextGlow.Init(CardCream);
             Text unused;
@@ -448,7 +487,7 @@ namespace CargoFlow.Gameplay.Feel
             unused.text = string.Empty;
             Image map = CozySkin.AddImage(unused.rectTransform, "Icon", CozySkin.Home, CardCream, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
             map.rectTransform.sizeDelta = new Vector2(48f, 48f);
-            levels.onClick.AddListener(HomeMenu.ReturnToLevels);
+            levels.onClick.AddListener(() => LeaveWon(HomeMenu.ReturnToLevels));
 
             // a gold sticker, slapped on at an angle; a Text cannot draw its own background, so it is a sibling under it
             var sticker = NewRect("Sticker", _card);
@@ -482,6 +521,7 @@ namespace CargoFlow.Gameplay.Feel
             coin.raycastTarget = false;
             _coinText = AddText(_coinSticker, "Amount", string.Empty, 34, FontStyle.Bold, CardCream, new Vector2(0.34f, 0f), new Vector2(0.96f, 1f));
             _coinSticker.localRotation = Quaternion.Euler(0f, 0f, 8f);
+
             _card.gameObject.SetActive(false);
         }
 
@@ -491,6 +531,97 @@ namespace CargoFlow.Gameplay.Feel
         private GlowPulse _nextGlow;
         private RectTransform _bestSticker, _coinSticker;
         private Text _coinText;
+        private CoinRewardPopup _coinPopup;
+        private CoinPurse _purse;
+        private int _cardCoins;
+
+        /// <summary>The level's coin purse, top left under the round buttons.</summary>
+        public CoinPurse Purse => _purse;
+
+        /// <summary>True while the coin popup offers to double its coins for an ad.</summary>
+        public bool OffersDoubleCoins => _coinPopup != null && _coinPopup.OffersDouble;
+
+        /// <summary>The coin reward popup while it is open, or null.</summary>
+        public CoinRewardPopup CoinPopup => _coinPopup;
+
+        private void BuildCoinPurse()
+        {
+            RectTransform safe = SafeArea();
+            if (safe == null) return;
+            _purse = CoinPurse.Create(safe, Economy.Wallet.Balance);
+            PlaceSoundToggle();
+        }
+
+        // Leaving a won level (NEXT LEVEL or the map): a natural break, so an ad may come first if one is due.
+        private void LeaveWon(System.Action go)
+        {
+            if (_run.Level == null)
+            {
+                go();
+                return;
+            }
+            int index = LevelCatalogue.IndexOf(_run.Level.Id);
+            int chapter = index >= 0 ? LevelCatalogue.Levels[index].Chapter : 1;
+            Economy.StoreServices.BetweenLevels(chapter, _run.Level.Lesson.HasValue, Time.realtimeSinceStartup, go);
+        }
+
+        private void FlyCoins(int amount, float delay, RectTransform from = null)
+        {
+            RectTransform safe = SafeArea();
+            if (_purse == null || safe == null || amount <= 0) return;
+            int landed = 0;
+            CoinFlight.Fly(safe, from != null ? from : _coinSticker, _purse, amount, delay, i =>
+            {
+                _audio.Play(Sfx.Star, 0.32f, 1.5f + 0.06f * Mathf.Min(landed++, 10), 0f);
+            }, () =>
+            {
+                if (_purse != null) _purse.Show(Economy.Wallet.Balance);
+            });
+        }
+
+        // The coin popup over the win card: COLLECT, or x2 COINS for a rewarded ad (its own ad unit).
+        private void OpenCoinPopup(int coins)
+        {
+            RectTransform safe = SafeArea();
+            if (safe == null || coins <= 0) return;
+            if (_coinPopup != null) Destroy(_coinPopup.gameObject);
+            _audio.Play(Sfx.Deliver, 0.8f, 1.5f, 0f);
+            _coinPopup = CoinRewardPopup.Open(safe, coins,
+                () => Economy.StoreServices.CanOfferRewarded(Economy.RewardedOffer.DoubleCoins),
+                WatchForDoubleCoins,
+                (total, from) =>
+                {
+                    _coinPopup = null;
+                    _coinText.text = "+" + total;
+                    _coinSticker.gameObject.SetActive(true);
+                    FeelTweens.PopIn(_coinSticker, 0.3f, 0.3f);
+                    _audio.Play(Sfx.UiTap, 0.7f);
+                    FlyCoins(total, 0.05f, from);
+                });
+        }
+
+        // x2 COINS: the extra coins are paid only when the ad network confirms the reward.
+        private void WatchForDoubleCoins(System.Action<bool> answer)
+        {
+            if (_cardCoins <= 0)
+            {
+                answer(false);
+                return;
+            }
+            Economy.StoreServices.ShowRewarded(Economy.RewardedOffer.DoubleCoins, earned =>
+            {
+                if (this == null) return;
+                if (earned)
+                {
+                    int extra = _cardCoins;
+                    Economy.Wallet.Add(extra);
+                    LastCoins += extra;
+                    _cardCoins = 0;
+                    _audio.Play(Sfx.Deliver, 0.8f, 1.7f, 0f);
+                }
+                answer(earned);
+            });
+        }
 
         private Button AddCardButton(string name, Vector2 min, Vector2 max, Color face, Color ink, out Text label)
         {
@@ -539,15 +670,14 @@ namespace CargoFlow.Gameplay.Feel
             _best.gameObject.SetActive(false);
             _bestSticker.gameObject.SetActive(false);
             _coinSticker.gameObject.SetActive(false);
+            if (_coinPopup != null) Destroy(_coinPopup.gameObject);
+            _coinPopup = null;
+            _cardCoins = coins;
             if (coins > 0)
             {
+                // once the stars are in, the coins get their own popup (collect, or x2 for an ad)
                 _coinText.text = "+" + coins;
-                FeelTweens.Run(_coinSticker, 0.01f, t => { }, 0.35f + 3 * 0.28f + 0.15f, () =>
-                {
-                    _coinSticker.gameObject.SetActive(true);
-                    FeelTweens.PopIn(_coinSticker, 0.3f, 0.3f);
-                    _audio.Play(Sfx.Deliver, 0.8f, 1.5f, 0f);
-                });
+                FeelTweens.Run(_coinSticker, 0.01f, t => { }, 0.35f + 3 * 0.28f + 0.35f, () => OpenCoinPopup(coins));
             }
             LevelCatalogue.Entry next = NextLevel;
             _nextLabel.text = next != null ? "NEXT LEVEL" : "ALL LEVELS";
@@ -652,6 +782,7 @@ namespace CargoFlow.Gameplay.Feel
             rect.anchoredPosition = wide ? new Vector2(24f, -24f) : new Vector2(24f, -(PlanHud.CompactHeaderHeight + 20f));
             if (_menu != null) _menu.anchoredPosition = rect.anchoredPosition + new Vector2(rect.sizeDelta.x + 18f, 0f);
             if (_gear != null) _gear.anchoredPosition = rect.anchoredPosition + new Vector2(2f * (rect.sizeDelta.x + 18f), 0f);
+            if (_purse != null) ((RectTransform)_purse.transform).anchoredPosition = rect.anchoredPosition + new Vector2(0f, -(rect.sizeDelta.y + 16f));
             _toggleLaidOutFor = new Vector2Int(Screen.width, Screen.height);
         }
 

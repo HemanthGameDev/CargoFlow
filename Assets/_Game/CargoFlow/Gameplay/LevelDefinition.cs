@@ -24,7 +24,15 @@ namespace CargoFlow.Gameplay
         Level14CratesInTheWay = 13,
         Level15Stockroom = 14,
         Level16RushOrder = 15,
-        Level17NightShift = 16
+        Level17NightShift = 16,
+        Level18WideOpen = 17,
+        Level19LongWayRound = 18,
+        Level20SortTheFloor = 19,
+        Level21MeetingPoint = 20,
+        Level22ThreeBays = 21,
+        Level23DetourAhead = 22,
+        Level24BothEnds = 23,
+        Level25FullHouse = 24
     }
 
     /// <summary>

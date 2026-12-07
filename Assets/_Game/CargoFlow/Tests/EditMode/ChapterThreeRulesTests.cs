@@ -231,6 +231,45 @@ namespace CargoFlow.Tests
         }
 
         [Test]
+        public void Dresser_PlacesTheBlenderModels_PaintedInThePalette_WithoutColliders()
+        {
+            var board = new GameObject("Board").transform;
+            try
+            {
+                LevelSpec spec = AuthoredLevels.Spec(LevelId.Level25FullHouse);
+                Transform root = ObstacleDresser.Dress(board, spec.CreateSetup(), 0f, spec.LookOf);
+                Assert.AreEqual(spec.Obstacles.Count(), root.childCount);
+                Transform drums = root.Find("Drums_1_1"), barrier = root.Find("Barrier_2_1"), cones = root.Find("Cones_0_2");
+                Assert.IsNotNull(drums, "the oil drums model");
+                Assert.IsNotNull(barrier, "the barrier model");
+                Assert.IsNotNull(cones, "the cones model");
+                Assert.IsNotNull(root.Find("Crates_4_3"), "crates stay crates");
+                GridMapper.CellCenter(new GridPos(2, 1), out float x, out float z);
+                Assert.AreEqual(x, barrier.position.x, 1e-4f);
+                Assert.AreEqual(z, barrier.position.z, 1e-4f);
+                Assert.IsNull(root.GetComponentInChildren<Collider>(), "decoration only");
+                foreach (Renderer r in barrier.GetComponentsInChildren<Renderer>())
+                    foreach (Material m in r.sharedMaterials)
+                        StringAssert.StartsWith("CF_Obstacle_", m.name, "painted with the game's own material, not the imported one");
+            }
+            finally
+            {
+                Object.DestroyImmediate(board.gameObject);
+            }
+        }
+
+        [Test]
+        public void Palette_ReadsTheModelsMaterialNames()
+        {
+            Assert.AreEqual((Color)new Color32(0xF2, 0xC2, 0x30, 0xFF), ObstacleDresser.Paint("CF_Obs_Yellow"));
+            Assert.AreEqual((Color)new Color32(0x23, 0x39, 0x3B, 0xFF), ObstacleDresser.Paint("CF_Obs_Ink (Instance)"));
+            Assert.AreEqual(Color.white, ObstacleDresser.Paint("Something else"));
+            Assert.IsNull(ObstacleDresser.ModelName(ObstacleLook.Crates));
+            foreach (ObstacleLook look in new[] { ObstacleLook.Barrier, ObstacleLook.Drums, ObstacleLook.Cones })
+                Assert.IsNotNull(Resources.Load<GameObject>(ObstacleDresser.ModelFolder + ObstacleDresser.ModelName(look)), look + " model is in Resources");
+        }
+
+        [Test]
         public void Dresser_DoesNothing_WithoutCrates()
         {
             var board = new GameObject("Board").transform;

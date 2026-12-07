@@ -61,7 +61,7 @@ namespace CargoFlow.Gameplay.Feel
             sparkSize.enabled = true;
             sparkSize.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
 
-            _confetti = NewSystem("Confetti", material, 260, 3.2f, 0.55f);
+            _confetti = NewSystem("Confetti", material, 560, 3.2f, 0.55f); // room for the board shower and the receivers' cannons
             var spin = _confetti.rotationOverLifetime;
             spin.enabled = true;
             spin.z = new ParticleSystem.MinMaxCurve(-6f, 6f);
@@ -206,6 +206,38 @@ namespace CargoFlow.Gameplay.Feel
                 emit.startColor = Confetti[i % Confetti.Length];
                 emit.rotation = Random.Range(0f, 360f);
                 _confetti.Emit(emit, 1);
+            }
+        }
+
+        /// <summary>
+        /// A party-popper burst: confetti shot up and outwards from <paramref name="position"/> along
+        /// <paramref name="direction"/>, with a crackle of gold sparks at the mouth. Fired from each side of a receiver
+        /// when a level is won.
+        /// </summary>
+        public void ConfettiCannon(Vector3 position, Vector3 direction, int count = 44)
+        {
+            Vector3 aim = direction.sqrMagnitude > 0f ? direction.normalized : Vector3.up;
+            var emit = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 dir = (aim + Random.insideUnitSphere * 0.38f).normalized;
+                emit.position = position;
+                emit.velocity = dir * Random.Range(3.0f, 5.4f);
+                emit.startSize = Random.Range(0.07f, 0.13f);
+                emit.startColor = Confetti[(i * 7) % Confetti.Length];
+                emit.rotation = Random.Range(0f, 360f);
+                _confetti.Emit(emit, 1);
+            }
+            var spark = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+            for (int i = 0; i < 12; i++)
+            {
+                Vector3 dir = (aim + Random.insideUnitSphere * 0.9f).normalized;
+                spark.position = position;
+                spark.velocity = dir * Random.Range(1.6f, 3.4f);
+                spark.startSize = Random.Range(0.05f, 0.09f) * (_textured ? 2.4f : 1f);
+                spark.startColor = i % 2 == 0 ? new Color(1f, 0.85f, 0.35f, 1f) : new Color(1f, 0.97f, 0.88f, 1f);
+                spark.rotation = Random.Range(0f, 360f);
+                _sparks.Emit(spark, 1);
             }
         }
     }

@@ -120,24 +120,37 @@ namespace CargoFlow.Gameplay.Economy
             Transform markers = board != null ? board.Find("Level") : null;
             if (markers == null || skin == null || skin.Dye == Color.white) return 0; // the classic: the art exactly as modelled
             int dyed = 0;
-            var block = new MaterialPropertyBlock();
             for (int i = 0; i < markers.childCount; i++)
             {
                 Transform parcel = markers.GetChild(i);
                 if (!parcel.name.StartsWith("Parcel_")) continue;
-                foreach (Renderer renderer in parcel.GetComponentsInChildren<Renderer>(true))
+                dyed += PaintParcel(parcel, skin);
+            }
+            return dyed;
+        }
+
+        /// <summary>
+        /// Dyes one parcel model's cardboard (the shop's 3D preview uses this on its own copy). The classic skin clears the
+        /// dye, so the art shows exactly as modelled. Returns how many material slots were dyed.
+        /// </summary>
+        public static int PaintParcel(Transform parcel, CargoSkin skin)
+        {
+            if (parcel == null || skin == null) return 0;
+            bool classic = skin.Dye == Color.white;
+            int dyed = 0;
+            var block = new MaterialPropertyBlock();
+            foreach (Renderer renderer in parcel.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer.GetComponentInParent<PackageTag>() != null) continue;
+                Material[] materials = renderer.sharedMaterials;
+                for (int m = 0; m < materials.Length; m++)
                 {
-                    if (renderer.GetComponentInParent<PackageTag>() != null) continue;
-                    Material[] materials = renderer.sharedMaterials;
-                    for (int m = 0; m < materials.Length; m++)
-                    {
-                        if (!IsCardboard(materials[m])) continue;
-                        Color own = materials[m].HasProperty(BaseColorId) ? materials[m].GetColor(BaseColorId) : Color.white;
-                        renderer.GetPropertyBlock(block, m);
-                        block.SetColor(BaseColorId, own * skin.Dye);
-                        renderer.SetPropertyBlock(block, m);
-                        dyed++;
-                    }
+                    if (!IsCardboard(materials[m])) continue;
+                    Color own = materials[m].HasProperty(BaseColorId) ? materials[m].GetColor(BaseColorId) : Color.white;
+                    renderer.GetPropertyBlock(block, m);
+                    block.SetColor(BaseColorId, classic ? own : own * skin.Dye);
+                    renderer.SetPropertyBlock(block, m);
+                    dyed++;
                 }
             }
             return dyed;

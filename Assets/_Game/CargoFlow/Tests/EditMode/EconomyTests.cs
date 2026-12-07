@@ -26,6 +26,7 @@ namespace CargoFlow.Tests
             Wallet.Store = _before;
             StoreServices.Purchases = null;
             StoreServices.Ads = null;
+            StoreServices.Pacing = new AdPacing();
         }
 
         // ---------- coins ----------
@@ -201,6 +202,10 @@ namespace CargoFlow.Tests
         {
             public bool CanShowInterstitial => true;
             public void ShowInterstitial(System.Action closed) { closed(); }
+            public bool CanShowRewarded(RewardedOffer offer) { return false; }
+            public void ShowRewarded(RewardedOffer offer, System.Action<bool> done) { done(false); }
+            public bool PrivacyOptionsRequired => false;
+            public void ShowPrivacyOptions(System.Action done) { done(); }
         }
 
         [Test]

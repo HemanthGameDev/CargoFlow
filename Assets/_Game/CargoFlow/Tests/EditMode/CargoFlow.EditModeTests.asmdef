@@ -4,6 +4,9 @@
     "references": [
         "CargoFlow.Simulation",
         "CargoFlow.Gameplay",
+        "CargoFlow.Monetization",
+        "CargoFlow.Monetization.Editor",
+        "Unity.Purchasing",
         "CargoFlow.Visuals",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
