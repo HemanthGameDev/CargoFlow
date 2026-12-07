@@ -59,6 +59,8 @@ namespace CargoFlow.Gameplay.Feel
         public float PlanSeconds => _planSeconds;
         /// <summary>The score of the last win shown, or null before one.</summary>
         public ScoreBreakdown? LastScore { get; private set; }
+        /// <summary>The coins the last win paid (0 for a replay that earned no new star).</summary>
+        public int LastCoins { get; private set; }
         private Image _soundIcon;
         private Text _soundLabel;
 
@@ -321,6 +323,10 @@ namespace CargoFlow.Gameplay.Feel
             string levelId = _run.Level != null ? _run.Level.Id : null;
             int before = levelId != null ? RatingStore.Best(levelId) : 0;
             bool newBest = levelId != null && RatingStore.Record(levelId, rating.Stars) && before > 0;
+            // coins: the first clear and each star better than before, paid once
+            int coins = levelId != null ? Economy.CoinRewards.ForStars(before, rating.Stars) : 0;
+            if (coins > 0) Economy.Wallet.Add(coins);
+            LastCoins = coins;
             DeliveryLedger ledger = _run.Session.Ledger;
             ScoreBreakdown score = ScoreRules.Score(ledger, _failedRuns, RunRating.UnplacedPieces(_session.Plan));
             LastScore = score;
@@ -331,7 +337,7 @@ namespace CargoFlow.Gameplay.Feel
             _audio.Play(Sfx.Win, 0.9f, 1f, 0f);
             _camera.PushIn(2.2f, 1.4f);
             if (!FeelSettings.ReducedMotion) _particles.ConfettiOver(BoardBounds());
-            ShowCard(rating, newBest, score, ledger);
+            ShowCard(rating, newBest, score, ledger, coins);
         }
 
         private void Regret()
@@ -459,6 +465,23 @@ namespace CargoFlow.Gameplay.Feel
             _bestSticker = sticker;
             _best.transform.localRotation = Quaternion.Euler(0f, 0f, -10f);
             sticker.localRotation = _best.transform.localRotation;
+
+            // the coins it paid, on a teal sticker slapped on the other corner
+            _coinSticker = NewRect("CoinSticker", _card);
+            _coinSticker.anchorMin = new Vector2(-0.16f, 0.68f); // off the card's left edge, clear of the ribbon and stars
+            _coinSticker.anchorMax = new Vector2(0.10f, 0.80f);
+            _coinSticker.offsetMin = new Vector2(-6f, -8f);
+            _coinSticker.offsetMax = new Vector2(6f, 8f);
+            var coinFace = _coinSticker.gameObject.AddComponent<Image>();
+            coinFace.sprite = CozySkin.Panel;
+            coinFace.type = Image.Type.Sliced;
+            coinFace.color = Teal;
+            coinFace.raycastTarget = false;
+            Image coin = CozySkin.AddImage(_coinSticker, "Coin", CozySkin.Coin, Gold, new Vector2(0.06f, 0.1f), new Vector2(0.34f, 0.9f));
+            coin.preserveAspect = true;
+            coin.raycastTarget = false;
+            _coinText = AddText(_coinSticker, "Amount", string.Empty, 34, FontStyle.Bold, CardCream, new Vector2(0.34f, 0f), new Vector2(0.96f, 1f));
+            _coinSticker.localRotation = Quaternion.Euler(0f, 0f, 8f);
             _card.gameObject.SetActive(false);
         }
 
@@ -466,7 +489,8 @@ namespace CargoFlow.Gameplay.Feel
         private Button _next;
         private Text _nextLabel;
         private GlowPulse _nextGlow;
-        private RectTransform _bestSticker;
+        private RectTransform _bestSticker, _coinSticker;
+        private Text _coinText;
 
         private Button AddCardButton(string name, Vector2 min, Vector2 max, Color face, Color ink, out Text label)
         {
@@ -501,7 +525,7 @@ namespace CargoFlow.Gameplay.Feel
             else HomeMenu.ReturnToLevels();
         }
 
-        private void ShowCard(RunRating rating, bool newBest, ScoreBreakdown score, DeliveryLedger ledger)
+        private void ShowCard(RunRating rating, bool newBest, ScoreBreakdown score, DeliveryLedger ledger, int coins)
         {
             if (_card == null) return;
             bool wide = PlanHud.IsWide(Screen.width, Screen.height);
@@ -514,6 +538,17 @@ namespace CargoFlow.Gameplay.Feel
             _card.gameObject.SetActive(true);
             _best.gameObject.SetActive(false);
             _bestSticker.gameObject.SetActive(false);
+            _coinSticker.gameObject.SetActive(false);
+            if (coins > 0)
+            {
+                _coinText.text = "+" + coins;
+                FeelTweens.Run(_coinSticker, 0.01f, t => { }, 0.35f + 3 * 0.28f + 0.15f, () =>
+                {
+                    _coinSticker.gameObject.SetActive(true);
+                    FeelTweens.PopIn(_coinSticker, 0.3f, 0.3f);
+                    _audio.Play(Sfx.Deliver, 0.8f, 1.5f, 0f);
+                });
+            }
             LevelCatalogue.Entry next = NextLevel;
             _nextLabel.text = next != null ? "NEXT LEVEL" : "ALL LEVELS";
             _nextGlow.On = true;

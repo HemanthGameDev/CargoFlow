@@ -63,7 +63,8 @@ namespace CargoFlow.Gameplay
         public static LevelDefinition Definition()
         {
             return new LevelDefinition(LevelId, LevelTitle, Description, WestParcel, DestinationId,
-                CreateSetup, CreateStartState, true, new[] { WestParcel, EastParcel });
+                CreateSetup, CreateStartState, true, new[] { WestParcel, EastParcel })
+                .WithLesson(new Tutorial.LessonHint(PieceKind.Merger, new GridPos(2, 3), Side.North, Side.South));
         }
     }
 }

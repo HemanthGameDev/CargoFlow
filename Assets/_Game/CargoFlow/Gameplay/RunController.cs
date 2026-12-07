@@ -326,6 +326,7 @@ namespace CargoFlow.Gameplay
             Mode = PlayMode.Plan;
             _view.SetRunMode(false);
             _input.SetActive(true);
+            _plan.RefillUndos(); // a new attempt, a full set of undos
             RaiseChanged();
             RaisePresented();
         }
@@ -658,6 +659,12 @@ namespace CargoFlow.Gameplay
             else if (!inside && TryRimTop(SideTowards(cell, target), out rim))
             {
                 _drop = ParcelDrop.IntoObstacle(path, edge, exit, half, worldSpeed, deck, rim, bottom, from);
+            }
+            else if (inside && _plan.Plan.Setup.IsObstacle(target))
+            {
+                // a stack of crates in the way: the parcel runs into it and tips back
+                _drop = ParcelDrop.IntoObstacle(path, edge, exit, half, worldSpeed, deck,
+                    _view.FloorHeight + ObstacleDresser.StackHeight, bottom, from);
             }
             else
             {

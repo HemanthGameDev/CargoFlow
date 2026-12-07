@@ -209,6 +209,28 @@ namespace CargoFlow.Gameplay.UI
             return Mathf.Abs(y - (60f + wave)) < 6f || Mathf.Abs(y - (34f + wave)) < 6f;
         }));
 
+        private static Sprite _clock, _coin;
+
+        /// <summary>A stopwatch: a ring, a crown button and one hand: the planning clock.</summary>
+        public static Sprite Clock => _clock != null ? _clock : (_clock = MakeCoverage("CF_IconClock", 96, (x, y) =>
+        {
+            var p = new Vector2(x, y);
+            float d = Vector2.Distance(p, new Vector2(48f, 44f));
+            bool ring = d > 28f && d < 37f;
+            bool crown = RoundRect(x, y, 41f, 80f, 55f, 90f, 2f) <= 0f || (Mathf.Abs(x - 48f) < 3.5f && y > 76f && y < 82f);
+            bool hand = Segment(p, new Vector2(48f, 44f), new Vector2(48f, 66f)) < 4f || Segment(p, new Vector2(48f, 44f), new Vector2(62f, 36f)) < 4f;
+            return ring || crown || hand;
+        }));
+
+        /// <summary>A coin with a raised rim and a box stamped in the middle: the game's money.</summary>
+        public static Sprite Coin => _coin != null ? _coin : (_coin = MakeCoverage("CF_IconCoin", 96, (x, y) =>
+        {
+            float d = Vector2.Distance(new Vector2(x, y), new Vector2(48f, 48f));
+            bool rim = d > 34f && d < 42f;
+            bool face = d < 29f && !(RoundRect(x, y, 36f, 34f, 60f, 58f, 3f) <= 0f && !(Mathf.Abs(y - 50f) < 2.5f));
+            return rim || face;
+        }));
+
         // ---------- pieces ----------
 
         private static bool InPiece(PieceKind kind, Vector2 p)

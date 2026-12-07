@@ -20,7 +20,7 @@ namespace CargoFlow.Gameplay.Tutorial
     {
         public const string Level01Id = "Level01_FirstDelivery";
         private const float ReferenceWidth = 1920f, ReferenceHeight = 1080f;
-        private const float HandSize = 150f, DimAlpha = 0.42f, TapPeriod = 1.25f;
+        private const float HandSize = 150f, DimAlpha = 0.6f, TapPeriod = 1.25f;
         private static readonly Color Ink = CozySkin.Ink;
 
         private PlanSession _session;
@@ -29,6 +29,9 @@ namespace CargoFlow.Gameplay.Tutorial
         private Camera _camera;
         private float _floor;
         private TutorialGuide _guide;
+        private PieceLesson _lesson;
+        private LessonStage? _shownStage;
+        private Image _spot;   // the round light around the target; the four dims cover the rest of the screen
         private readonly Queue<PieceKind> _tips = new Queue<PieceKind>();
         private FeelAudio _audio;
 
@@ -62,6 +65,8 @@ namespace CargoFlow.Gameplay.Tutorial
 
         /// <summary>The walkthrough's logic, or null when this level only shows new-piece cards.</summary>
         public TutorialGuide Guide => _guide;
+        /// <summary>The hand-guided lesson for this level's new piece, or null.</summary>
+        public PieceLesson Lesson => _lesson;
         /// <summary>The card on show (welcome or new piece), or null.</summary>
         public RectTransform Card => _card;
         /// <summary>Where the hand points now, in screen pixels, or null when it is hidden.</summary>
@@ -80,13 +85,26 @@ namespace CargoFlow.Gameplay.Tutorial
             bool basics = level.Id == Level01Id && !TutorialProgress.BasicsDone;
             List<PieceKind> tips = TutorialGuide.NewPieces(session.Plan.Setup, TutorialProgress.PieceSeen);
             bool sorting = TutorialGuide.Sorts(session.Plan.Setup) && !TutorialProgress.SortingSeen;
-            if (!basics && tips.Count == 0 && !sorting) return null;
-            return Create(session, run, hud, camera, floor, basics, tips, sorting);
+            // the first chapter teaches each new piece with the hand on the board, not with a card
+            LessonHint? lesson = null;
+            if (level.Lesson.HasValue)
+            {
+                LessonHint hint = level.Lesson.Value;
+                bool sorts = hint.SortType != null;
+                if (sorts ? sorting : tips.Contains(hint.Kind))
+                {
+                    lesson = hint;
+                    tips.Remove(hint.Kind);
+                    if (sorts) sorting = false;
+                }
+            }
+            if (!basics && tips.Count == 0 && !sorting && !lesson.HasValue) return null;
+            return Create(session, run, hud, camera, floor, basics, tips, sorting, lesson);
         }
 
         /// <summary>Builds the overlay with exactly these lessons (tests use this directly).</summary>
         public static TutorialOverlay Create(PlanSession session, RunController run, PlanHud hud, Camera camera, float floor,
-            bool basics, IEnumerable<PieceKind> tips, bool sorting = false)
+            bool basics, IEnumerable<PieceKind> tips, bool sorting = false, LessonHint? lesson = null)
         {
             var go = new GameObject("Tutorial");
             var overlay = go.AddComponent<TutorialOverlay>();
@@ -98,6 +116,7 @@ namespace CargoFlow.Gameplay.Tutorial
             if (basics) overlay._guide = new TutorialGuide(session);
             foreach (PieceKind kind in tips) overlay._tips.Enqueue(kind);
             overlay._sortingTip = sorting;
+            if (lesson.HasValue) overlay._lesson = new PieceLesson(session, lesson.Value);
             overlay.Build();
             overlay.NextCard();
             return overlay;
@@ -119,9 +138,11 @@ namespace CargoFlow.Gameplay.Tutorial
         public void Skip()
         {
             _audio.Play(Sfx.UiTap, 0.6f, 0.9f);
-            TutorialProgress.BasicsDone = true;
+            if (_guide != null) TutorialProgress.BasicsDone = true;
+            if (_lesson != null) LearnLesson();
             CloseCard();
             _guide = null;
+            _lesson = null;
             FinishSoon(0f);
         }
 
@@ -139,7 +160,15 @@ namespace CargoFlow.Gameplay.Tutorial
             if (_guide != null && _guide.Step == TutorialStep.Welcome && !_guideBegun) { ShowWelcome(); _guideBegun = true; return; }
             if (_tips.Count > 0) { ShowTip(_tips.Dequeue()); return; }
             if (_sortingTip) { _sortingTip = false; ShowSortingTip(); return; }
-            if (_guide == null) FinishSoon(0f);
+            if (_guide == null && _lesson == null) FinishSoon(0f);
+            else if (_lesson != null) Tick();
+        }
+
+        // the lesson's piece (and its sorting rule) count as taught
+        private void LearnLesson()
+        {
+            TutorialProgress.MarkPieceSeen(_lesson.Hint.Kind);
+            if (_lesson.Hint.SortType != null) TutorialProgress.SortingSeen = true;
         }
 
         private bool _guideBegun, _sortingTip;
@@ -157,13 +186,18 @@ namespace CargoFlow.Gameplay.Tutorial
 
         private void Update()
         {
-            if (_guide != null && _card == null && !_finished) Tick();
+            if ((_guide != null || _lesson != null) && _card == null && !_finished) Tick();
             Animate(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
         }
 
         /// <summary>Reads the plan and the run and points at whatever is needed now.</summary>
         public void Tick()
         {
+            if (_lesson != null && !_finished && _card == null)
+            {
+                TickLesson();
+                return;
+            }
             if (_guide == null || _finished) return;
             RunState state = _run != null && _run.Session != null ? _run.Session.State : RunState.Stopped;
             PlayMode mode = _run != null ? _run.Mode : PlayMode.Plan;
@@ -175,6 +209,44 @@ namespace CargoFlow.Gameplay.Tutorial
             {
                 TutorialProgress.BasicsDone = true;
                 FinishSoon(4f);
+            }
+        }
+
+        private void TickLesson()
+        {
+            RunState state = _run != null && _run.Session != null ? _run.Session.State : RunState.Stopped;
+            PlayMode mode = _run != null ? _run.Mode : PlayMode.Plan;
+            LessonStage stage = _lesson.Evaluate(mode, state, _run != null && _run.ResultVisible);
+            string caption = _lesson.Caption(stage);
+            if (stage != _shownStage || caption != _shownCaption)
+            {
+                bool changed = _shownStage.HasValue && stage != _shownStage.Value;
+                _shownStage = stage;
+                ShowLine(caption, LessonIcon(stage), PieceLesson.DotIndex(stage), changed, stage == LessonStage.Done);
+            }
+            string button = _lesson.TargetButton;
+            Target = button != null ? ButtonRect(button) : _lesson.TargetCell.HasValue ? CellRect(_lesson.TargetCell.Value) : (Rect?)null;
+            if (stage == LessonStage.Done && !_finished)
+            {
+                LearnLesson();
+                FinishSoon(3.5f);
+            }
+        }
+
+        private Sprite LessonIcon(LessonStage stage)
+        {
+            switch (stage)
+            {
+                case LessonStage.TurnPiece: return CozySkin.Rotate;
+                case LessonStage.PlacePiece:
+                case LessonStage.SelectSorter:
+                case LessonStage.SetSort: return CozySkin.Piece(_lesson.Hint.Kind);
+                case LessonStage.FinishRoute: return CozySkin.Piece(PieceKind.Straight);
+                case LessonStage.PressRun: return CozySkin.Play;
+                case LessonStage.Watch: return CozySkin.Box;
+                case LessonStage.TryAgain: return CozySkin.Undo;
+                case LessonStage.Done: return CozySkin.Check;
+                default: return CozySkin.Hand;
             }
         }
 
@@ -243,9 +315,13 @@ namespace CargoFlow.Gameplay.Tutorial
 
             _frame = CozySkin.NewRect("Frame", _root);
             Corner(_frame);
+            _spot = CozySkin.AddImage(_root, "Spot", SpotSprite, new Color(Ink.r, Ink.g, Ink.b, 0f), Vector2.zero, Vector2.zero);
+            _spot.preserveAspect = false;
+            _spot.raycastTarget = false;
+            Corner(_spot.rectTransform);
+            _frame.SetAsLastSibling();
             _frameImage = _frame.gameObject.AddComponent<Image>();
-            _frameImage.sprite = CozySkin.Frame;
-            _frameImage.type = Image.Type.Sliced;
+            _frameImage.sprite = CozySkin.Ring;
             _frameImage.color = new Color(CozySkin.Safety.r, CozySkin.Safety.g, CozySkin.Safety.b, 0f);
             _frameImage.raycastTarget = false;
 
@@ -341,18 +417,25 @@ namespace CargoFlow.Gameplay.Tutorial
         {
             bool stepChanged = _shownStep.HasValue && step != _shownStep.Value;
             _shownStep = step;
+            ShowLine(caption, IconOf(step), TutorialGuide.DotIndex(step), stepChanged, step == TutorialStep.Done);
+        }
+
+        private bool _lineDone;
+
+        private void ShowLine(string caption, Sprite icon, int dot, bool changed, bool done)
+        {
             _shownCaption = caption;
+            _lineDone = done;
             _captionText.text = caption;
-            _captionIcon.sprite = IconOf(step);
-            int dot = TutorialGuide.DotIndex(step);
+            _captionIcon.sprite = icon;
             for (int i = 0; i < _dots.Length; i++)
                 _dots[i].color = i < dot ? CozySkin.Go : i == dot ? CozySkin.Safety : CozySkin.Kraft;
-            if (stepChanged)
+            if (changed)
             {
-                _audio.Play(step == TutorialStep.Done ? Sfx.Star : Sfx.Select, 0.45f, step == TutorialStep.Done ? 1.2f : 1.05f);
+                _audio.Play(done ? Sfx.Star : Sfx.Select, 0.45f, done ? 1.2f : 1.05f);
                 if (Moves) FeelTweens.PunchScale(_caption, 0.06f, 0.35f);
             }
-            _caption.Find("SkipButton").gameObject.SetActive(step != TutorialStep.Done);
+            _caption.Find("SkipButton").gameObject.SetActive(!done);
         }
 
         private static Sprite IconOf(TutorialStep step)
@@ -543,13 +626,13 @@ namespace CargoFlow.Gameplay.Tutorial
             bool cardUp = _card != null;
             _blocker.color = new Color(Ink.r, Ink.g, Ink.b, Mathf.MoveTowards(_blocker.color.a, cardUp ? 0.55f : 0f, dt * 2.5f));
 
-            bool guiding = _guide != null && !cardUp && !_finished && _shownStep.HasValue;
-            _captionGroup.alpha = Mathf.MoveTowards(_captionGroup.alpha, guiding || (_finished && _shownStep == TutorialStep.Done) ? 1f : 0f, dt * 4f);
+            bool guiding = (_guide != null && _shownStep.HasValue || _lesson != null && _shownStage.HasValue) && !cardUp && !_finished;
+            _captionGroup.alpha = Mathf.MoveTowards(_captionGroup.alpha, guiding || (_finished && _lineDone) ? 1f : 0f, dt * 4f);
             _captionGroup.blocksRaycasts = _captionGroup.interactable = _captionGroup.alpha > 0.5f;
             Rect free = FreeArea();
             // at the top while guiding; the last line sits at the bottom, clear of the win card
             float half = _caption.sizeDelta.y * 0.5f + 24f;
-            _caption.anchoredPosition = _shownStep == TutorialStep.Done
+            _caption.anchoredPosition = _lineDone
                 ? ToCanvas(new Vector2(free.center.x, free.yMin)) + new Vector2(0f, half)
                 : ToCanvas(new Vector2(free.center.x, free.yMax)) - new Vector2(0f, half);
 
@@ -567,7 +650,7 @@ namespace CargoFlow.Gameplay.Tutorial
 
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f);
             _frame.anchoredPosition = ToCanvas(_hole.center);
-            _frame.sizeDelta = ToCanvasSize(_hole.size) + Vector2.one * (6f + 6f * pulse);
+            _frame.sizeDelta = Vector2.one * (ToCanvas(Vector2.one * SpotRadius(_hole) * 2f).x + 10f + 10f * pulse);
             _frameImage.color = new Color(CozySkin.Safety.r, CozySkin.Safety.g, CozySkin.Safety.b, _dim01 * (0.75f + 0.25f * pulse));
 
             AnimateHand(target, dt);
@@ -608,15 +691,57 @@ namespace CargoFlow.Gameplay.Tutorial
             _rippleImage.color = new Color(1f, 1f, 1f, FeelSettings.ReducedMotion ? 0f : (1f - grow) * 0.9f * _handGroup.alpha);
         }
 
+        // a round light: the spot sprite is dark with a soft clear disc in its middle, sized so the disc just takes in
+        // the target; the four plain dims cover the screen around the spot's square
         private void LayDim()
         {
             float w = Screen.width, h = Screen.height;
-            Rect hole = _hole;
+            float radius = SpotRadius(_hole);
+            float half = radius / SpotHole;
+            Rect hole = new Rect(_hole.center.x - half, _hole.center.y - half, half * 2f, half * 2f);
             SetPixels(_dim[0], Rect.MinMaxRect(0f, 0f, w, hole.yMin));
             SetPixels(_dim[1], Rect.MinMaxRect(0f, hole.yMax, w, h));
             SetPixels(_dim[2], Rect.MinMaxRect(0f, hole.yMin, hole.xMin, hole.yMax));
             SetPixels(_dim[3], Rect.MinMaxRect(hole.xMax, hole.yMin, w, hole.yMax));
-            foreach (Image d in _dim) d.color = new Color(Ink.r, Ink.g, Ink.b, DimAlpha * _dim01);
+            SetPixels(_spot, hole);
+            var colour = new Color(Ink.r * 0.4f, Ink.g * 0.4f, Ink.b * 0.4f, DimAlpha * _dim01);
+            foreach (Image d in _dim) d.color = colour;
+            _spot.color = colour;
+        }
+
+        /// <summary>The light's radius, in pixels, for a target rectangle: it takes in the whole target.</summary>
+        public static float SpotRadius(Rect target)
+        {
+            return Mathf.Max(target.width, target.height) * 0.5f * 1.18f + 6f;
+        }
+
+        // the clear disc's radius as a share of half the spot sprite
+        private const float SpotHole = 0.62f;
+        private static Sprite _spotSprite;
+
+        /// <summary>Opaque white with a soft round hole in the middle (radius <see cref="SpotHole"/> of the half-size).</summary>
+        public static Sprite SpotSprite
+        {
+            get
+            {
+                if (_spotSprite != null) return _spotSprite;
+                const int size = 256;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "CF_Spotlight", wrapMode = TextureWrapMode.Clamp };
+                var pixels = new Color32[size * size];
+                float half = size * 0.5f, inner = half * SpotHole, soft = half * 0.14f;
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(half, half));
+                    float a = Mathf.SmoothStep(0f, 1f, (d - inner) / soft);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+                texture.SetPixels32(pixels);
+                texture.Apply(false, true);
+                _spotSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+                _spotSprite.name = "CF_Spotlight";
+                return _spotSprite;
+            }
         }
 
         private void SetPixels(Image image, Rect pixels)

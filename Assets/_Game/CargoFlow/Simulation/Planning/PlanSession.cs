@@ -83,6 +83,27 @@ namespace CargoFlow.Simulation.Planning
         /// and whether the plan accepted it. Presentation only; it carries nothing the plan does not already hold.</summary>
         public event Action<PlanAction, GridPos?, PlanResult> Acted;
 
+        /// <summary>How many undos (and resets) one plan may use; null is unlimited. Refilled after each run.</summary>
+        public int? UndoLimit { get; set; }
+
+        public int UndosUsed { get; private set; }
+
+        /// <summary>Undos still allowed for this plan, or null when unlimited.</summary>
+        public int? UndosLeft => UndoLimit.HasValue ? System.Math.Max(0, UndoLimit.Value - UndosUsed) : (int?)null;
+
+        /// <summary>Back from a run: the next plan gets its full number of undos again.</summary>
+        public void RefillUndos()
+        {
+            if (UndosUsed == 0) return;
+            UndosUsed = 0;
+            RaiseChanged();
+        }
+
+        public static string UndosLeftText(int left)
+        {
+            return left == 0 ? "No undos left." : left == 1 ? "1 undo left." : left + " undos left.";
+        }
+
         public PlanSession(BuildPlan plan)
         {
             _plan = plan ?? throw new ArgumentNullException(nameof(plan));
@@ -383,13 +404,23 @@ namespace CargoFlow.Simulation.Planning
         public PlanResult Undo()
         {
             GridPos? chosen = _selected;
+            if (UndosLeft == 0)
+            {
+                LastResult = PlanResult.NoUndosLeft;
+                Message = PlanFeedback.Describe(LastResult);
+                Acted?.Invoke(chosen.HasValue ? PlanAction.Remove : PlanAction.Undo, chosen, LastResult);
+                RaiseChanged();
+                return LastResult;
+            }
             string removed = chosen.HasValue ? PlanFeedback.Piece(_plan.GetPiece(chosen.Value).Kind) : null;
             LastResult = chosen.HasValue ? _plan.TryRemove(chosen.Value) : _plan.TryUndo();
             if (LastResult == PlanResult.Ok)
             {
                 _selected = null;
                 PlanRevision++;
+                if (UndoLimit.HasValue) UndosUsed++;
                 Message = removed != null ? removed + " removed." : "Undid the last move.";
+                if (UndosLeft.HasValue) Message += " " + UndosLeftText(UndosLeft.Value);
             }
             else
             {
@@ -405,6 +436,14 @@ namespace CargoFlow.Simulation.Planning
         {
             _selected = null;
             bool nothing = _plan.PlacedCount == 0 && !_plan.CanUndo;
+            if (!nothing && UndosLeft == 0)
+            {
+                // on a level with few undos, starting over takes one as well
+                Message = PlanFeedback.Describe(PlanResult.NoUndosLeft);
+                Acted?.Invoke(PlanAction.Reset, null, PlanResult.NoUndosLeft);
+                RaiseChanged();
+                return;
+            }
             if (nothing)
             {
                 Message = "Nothing to reset.";
@@ -413,7 +452,9 @@ namespace CargoFlow.Simulation.Planning
             {
                 _plan.Reset();
                 PlanRevision++;
+                if (UndoLimit.HasValue) UndosUsed++;
                 Message = "Plan reset.";
+                if (UndosLeft.HasValue) Message += " " + UndosLeftText(UndosLeft.Value);
             }
             Acted?.Invoke(PlanAction.Reset, null, nothing ? PlanResult.NothingToUndo : PlanResult.Ok);
             RaiseChanged();

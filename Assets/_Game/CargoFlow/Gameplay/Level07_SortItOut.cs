@@ -60,7 +60,8 @@ namespace CargoFlow.Gameplay
         public static LevelDefinition Definition()
         {
             return new LevelDefinition(LevelId, LevelTitle, Description, ParcelIds[0], DestinationId,
-                CreateSetup, CreateStartState, true, ParcelIds);
+                CreateSetup, CreateStartState, true, ParcelIds)
+                .WithLesson(new Tutorial.LessonHint(PieceKind.Diverter, DiverterCell, Side.West, Side.East, PackageCatalogue.B, SortTurn.Right));
         }
     }
 }

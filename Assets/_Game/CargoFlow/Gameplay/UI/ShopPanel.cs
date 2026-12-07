@@ -1,0 +1,353 @@
+using System;
+using System.Collections.Generic;
+using CargoFlow.Gameplay.Economy;
+using CargoFlow.Gameplay.Feel;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CargoFlow.Gameplay.UI
+{
+    /// <summary>
+    /// The shop card, opened from the map: the coins the player has, every cargo skin as a tile (buy it with coins, then
+    /// wear it), and Remove Ads. Coins are only earned by playing; nothing here takes real money until a store is
+    /// connected, and until then Remove Ads says so plainly. One at a time, on its own canvas above the menu.
+    /// </summary>
+    public sealed class ShopPanel : MonoBehaviour
+    {
+        public const string RootName = "ShopPanel";
+        public const int SortingOrder = 41;
+        private const float CardWidth = 1240f, CardHeight = 940f, TileWidth = 250f, TileHeight = 262f, Gap = 24f;
+        public const string StoreSoon = "COMING SOON";
+
+        private static ShopPanel _open;
+
+        private Action _closed;
+        private FeelAudio _audio;
+        private RectTransform _card;
+        private Text _coins, _note, _adsState;
+        private readonly Dictionary<string, Tile> _tiles = new Dictionary<string, Tile>();
+
+        private sealed class Tile
+        {
+            public RectTransform Root;
+            public Image Face;
+            public Button Action;
+            public Image ActionFace;
+            public Text ActionText;
+            public Image Coin;
+        }
+
+        public static bool IsOpen => _open != null;
+        public static ShopPanel Current => _open;
+        public string CoinsShown => _coins.text;
+        public string Note => _note.text;
+
+        public static ShopPanel Open(Action closed = null)
+        {
+            if (_open != null) return _open;
+            if (Application.isPlaying) CargoFlowPlanBootstrap.EnsureEventSystem();
+            var go = new GameObject(RootName, typeof(RectTransform));
+            _open = go.AddComponent<ShopPanel>();
+            _open._closed = closed;
+            _open.Build();
+            return _open;
+        }
+
+        public void Close()
+        {
+            if (_open == this) _open = null;
+            Tap();
+            Action closed = _closed;
+            _closed = null;
+            if (Application.isPlaying) Destroy(gameObject);
+            else DestroyImmediate(gameObject);
+            closed?.Invoke();
+        }
+
+        private void OnEnable()
+        {
+            Wallet.Changed += OnCoins;
+            CargoSkins.Changed += Refresh;
+        }
+
+        private void OnDisable()
+        {
+            Wallet.Changed -= OnCoins;
+            CargoSkins.Changed -= Refresh;
+        }
+
+        private void OnDestroy()
+        {
+            if (_open == this) _open = null;
+        }
+
+        private void Update()
+        {
+            if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame) Close();
+        }
+
+        private void OnCoins(int balance) { Refresh(); }
+
+        // ---------- the player's choices ----------
+
+        /// <summary>The tile's button: buy a skin not yet owned, or wear one that is. Returns what happened.</summary>
+        public SkinPurchase? Choose(string skinId)
+        {
+            if (CargoSkins.Owns(skinId))
+            {
+                CargoSkins.Equip(skinId);
+                Say(CargoSkins.Find(skinId).Name + " on every parcel!");
+                if (_audio != null) _audio.Play(Sfx.Select, 0.8f);
+                Punch(skinId);
+                Refresh();
+                return null;
+            }
+            SkinPurchase result = CargoSkins.Buy(skinId);
+            CargoSkin skin = CargoSkins.Find(skinId);
+            switch (result)
+            {
+                case SkinPurchase.Bought:
+                    CargoSkins.Equip(skinId);
+                    Say("New look: " + skin.Name + "!");
+                    if (_audio != null) _audio.Play(Sfx.Star, 0.85f, 1.2f);
+                    Punch(skinId);
+                    break;
+                case SkinPurchase.NotEnoughCoins:
+                    Say("Need " + (skin.Price - Wallet.Balance) + " more coins. Deliver more levels!");
+                    if (_audio != null) _audio.Play(Sfx.Refused, 0.7f);
+                    if (Application.isPlaying && _tiles.TryGetValue(skinId, out Tile tile))
+                    {
+                        RectTransform r = tile.Root;
+                        Vector2 at = r.anchoredPosition;
+                        FeelTweens.Run(r, 0.35f, t => r.anchoredPosition = at + new Vector2(Ease.Punch(t, 3f) * 12f, 0f), 0f, () => r.anchoredPosition = at);
+                    }
+                    break;
+            }
+            Refresh();
+            return result;
+        }
+
+        public void RemoveAds()
+        {
+            Tap();
+            StoreServices.BuyRemoveAds(outcome =>
+            {
+                switch (outcome)
+                {
+                    case PurchaseOutcome.Purchased: Say("Ads removed. Thank you!"); break;
+                    case PurchaseOutcome.Unavailable: Say("The store opens with the store release."); break;
+                    case PurchaseOutcome.Cancelled: Say("No purchase made."); break;
+                    default: Say("The purchase did not go through. Nothing was charged."); break;
+                }
+                Refresh();
+            });
+        }
+
+        private void Say(string text)
+        {
+            _note.text = text;
+            if (Application.isPlaying) FeelTweens.PunchScale(_note.transform, 0.06f, 0.25f);
+        }
+
+        private void Punch(string skinId)
+        {
+            if (Application.isPlaying && _tiles.TryGetValue(skinId, out Tile tile)) FeelTweens.PunchScale(tile.Root, 0.1f, 0.3f);
+        }
+
+        private void Tap() { if (_audio != null) _audio.Play(Sfx.UiTap, 0.7f); }
+
+        // ---------- building ----------
+
+        private void Build()
+        {
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = SortingOrder;
+            var scaler = gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 1f;
+            gameObject.AddComponent<GraphicRaycaster>();
+            if (Application.isPlaying) _audio = FeelAudio.Create(transform, false);
+
+            Image dim = CozySkin.AddImage((RectTransform)transform, "Dim", null, new Color(CozySkin.Ink.r, CozySkin.Ink.g, CozySkin.Ink.b, 0.6f), Vector2.zero, Vector2.one);
+            dim.raycastTarget = true;
+
+            _card = CozySkin.NewRect("Card", transform);
+            _card.anchorMin = _card.anchorMax = new Vector2(0.5f, 0.5f);
+            _card.sizeDelta = new Vector2(CardWidth, CardHeight);
+            _card.gameObject.AddComponent<Image>().raycastTarget = true;
+            CozySkin.Card(_card, CozySkin.Paper, 0f, CozySkin.Kraft, 14f);
+
+            Image ribbon = CozySkin.AddImage(_card, "Title", CozySkin.Ribbon, CozySkin.Terracotta, new Vector2(0.3f, 1f), new Vector2(0.7f, 1f));
+            ribbon.type = Image.Type.Sliced;
+            ribbon.rectTransform.sizeDelta = new Vector2(0f, 96f);
+            ribbon.rectTransform.anchoredPosition = new Vector2(0f, -8f);
+            Label(ribbon.rectTransform, "Text", "CARGO SHOP", 50, CozySkin.Paper);
+
+            // the purse, top right of the card
+            RectTransform purse = CozySkin.NewRect("Coins", _card);
+            purse.anchorMin = purse.anchorMax = purse.pivot = new Vector2(1f, 1f);
+            purse.sizeDelta = new Vector2(250f, 84f);
+            purse.anchoredPosition = new Vector2(-40f, -22f);
+            Image purseFace = purse.gameObject.AddComponent<Image>();
+            purseFace.sprite = CozySkin.Panel;
+            purseFace.type = Image.Type.Sliced;
+            purseFace.color = CozySkin.KraftLight;
+            purseFace.raycastTarget = false;
+            CozySkin.AddImage(purse, "Coin", CozySkin.Coin, CozySkin.Gold, new Vector2(0.05f, 0.12f), new Vector2(0.33f, 0.88f)).preserveAspect = true;
+            _coins = Label(purse, "Count", string.Empty, 40, CozySkin.Marker);
+            _coins.rectTransform.anchorMin = new Vector2(0.33f, 0f);
+
+            Text heading = Label(_card, "Heading", "CARGO SKINS", 30, CozySkin.Teal);
+            heading.rectTransform.anchorMin = new Vector2(0f, 1f);
+            heading.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            heading.rectTransform.pivot = new Vector2(0f, 1f);
+            heading.rectTransform.offsetMin = heading.rectTransform.offsetMax = Vector2.zero;
+            heading.rectTransform.sizeDelta = new Vector2(0f, 50f);
+            heading.rectTransform.anchoredPosition = new Vector2(60f, -110f);
+            heading.alignment = TextAnchor.MiddleLeft;
+
+            // the tiles: four to a row
+            const int perRow = 4;
+            float rowWidth = perRow * TileWidth + (perRow - 1) * Gap;
+            for (int i = 0; i < CargoSkins.All.Count; i++)
+            {
+                int row = i / perRow, column = i % perRow;
+                var at = new Vector2(-rowWidth * 0.5f + TileWidth * 0.5f + column * (TileWidth + Gap), -170f - row * (TileHeight + Gap));
+                BuildTile(CargoSkins.All[i], at);
+            }
+
+            // the note line, Remove Ads and DONE along the bottom
+            _note = Label(_card, "Note", "Coins come from delivering levels. Every new star pays!", 28, CozySkin.Teal);
+            _note.rectTransform.anchorMin = new Vector2(0.05f, 0f);
+            _note.rectTransform.anchorMax = new Vector2(0.95f, 0f);
+            _note.rectTransform.pivot = new Vector2(0.5f, 0f);
+            _note.rectTransform.offsetMin = _note.rectTransform.offsetMax = Vector2.zero;
+            _note.rectTransform.sizeDelta = new Vector2(0f, 44f);
+            _note.rectTransform.anchoredPosition = new Vector2(0f, 168f);
+
+            Button ads = WideButton("RemoveAdsButton", CozySkin.Cross, "REMOVE ADS", CozySkin.Wood, new Vector2(-250f, 40f), 460f, out _adsState);
+            ads.onClick.AddListener(RemoveAds);
+            Button done = WideButton("DoneButton", CozySkin.Check, "DONE", CozySkin.Go, new Vector2(250f, 40f), 360f, out _);
+            done.onClick.AddListener(Close);
+
+            Refresh();
+            if (Application.isPlaying && !FeelSettings.ReducedMotion) FeelTweens.PopIn(_card, 0.85f, 0.25f);
+        }
+
+        private void BuildTile(CargoSkin skin, Vector2 at)
+        {
+            var tile = new Tile();
+            RectTransform root = tile.Root = CozySkin.NewRect("Skin_" + skin.Id, _card);
+            root.anchorMin = root.anchorMax = new Vector2(0.5f, 1f);
+            root.pivot = new Vector2(0.5f, 1f);
+            root.sizeDelta = new Vector2(TileWidth, TileHeight);
+            root.anchoredPosition = at;
+            tile.Face = root.gameObject.AddComponent<Image>();
+            tile.Face.sprite = CozySkin.Panel;
+            tile.Face.type = Image.Type.Sliced;
+            tile.Face.raycastTarget = false;
+
+            // the parcel in its dye
+            Image box = CozySkin.AddImage(root, "Parcel", CozySkin.Box, skin.Dye, new Vector2(0.26f, 0.5f), new Vector2(0.74f, 0.94f));
+            box.preserveAspect = true;
+            box.raycastTarget = false;
+            Text name = Label(root, "Name", skin.Name.ToUpperInvariant(), 24, CozySkin.Marker);
+            name.rectTransform.anchorMin = new Vector2(0.04f, 0.36f);
+            name.rectTransform.anchorMax = new Vector2(0.96f, 0.5f);
+            name.rectTransform.offsetMin = name.rectTransform.offsetMax = Vector2.zero;
+
+            // the button: a price with a coin, USE, or WORN
+            RectTransform button = CozySkin.NewRect("Action", root);
+            button.anchorMin = new Vector2(0.08f, 0.05f);
+            button.anchorMax = new Vector2(0.92f, 0.34f);
+            button.offsetMin = button.offsetMax = Vector2.zero;
+            tile.ActionFace = button.gameObject.AddComponent<Image>();
+            tile.Action = button.gameObject.AddComponent<Button>();
+            tile.Action.targetGraphic = tile.ActionFace;
+            tile.ActionText = Label(button, "Label", string.Empty, 30, CozySkin.Paper);
+            CozySkin.StyleButton(tile.ActionFace, tile.ActionText);
+            tile.Coin = CozySkin.AddImage(tile.ActionText.rectTransform, "Coin", CozySkin.Coin, CozySkin.Gold, new Vector2(0.06f, 0.14f), new Vector2(0.3f, 0.86f));
+            tile.Coin.preserveAspect = true;
+            tile.Coin.raycastTarget = false;
+            string id = skin.Id;
+            tile.Action.onClick.AddListener(() => Choose(id));
+            _tiles[skin.Id] = tile;
+        }
+
+        /// <summary>Brings the purse, every tile and Remove Ads up to date.</summary>
+        public void Refresh()
+        {
+            if (_coins == null) return;
+            _coins.text = Wallet.Balance.ToString("N0");
+            string worn = CargoSkins.Equipped.Id;
+            foreach (CargoSkin skin in CargoSkins.All)
+            {
+                Tile tile = _tiles[skin.Id];
+                bool owned = CargoSkins.Owns(skin.Id), wearing = skin.Id == worn;
+                tile.Face.color = wearing ? CozySkin.Safety : CozySkin.KraftLight;
+                tile.Coin.gameObject.SetActive(!owned);
+                tile.ActionText.text = wearing ? "WORN" : owned ? "USE" : skin.Price.ToString("N0");
+                tile.ActionText.alignment = TextAnchor.MiddleCenter;
+                tile.ActionText.rectTransform.offsetMin = new Vector2(owned ? CozySkin.LabelPadding : 50f, tile.ActionText.rectTransform.offsetMin.y);
+                tile.ActionFace.color = wearing ? CozySkin.Teal : owned ? CozySkin.Go : Wallet.Balance >= skin.Price ? CozySkin.Wood : CozySkin.Steel;
+                tile.Action.interactable = !wearing;
+            }
+            bool removed = Entitlements.AdsRemoved;
+            string price = StoreServices.Purchases.PriceOf(Products.RemoveAds);
+            _adsState.text = removed ? "ADS REMOVED" : StoreServices.Purchases.Ready && price != null ? "REMOVE ADS  " + price : "REMOVE ADS" + '\n' + StoreSoon;
+        }
+
+        /// <summary>A tile, for tests: its button and the words on it.</summary>
+        public Button ActionOf(string skinId) { return _tiles[skinId].Action; }
+        public string ActionTextOf(string skinId) { return _tiles[skinId].ActionText.text; }
+        public string AdsText => _adsState.text;
+
+        // ---------- parts ----------
+
+        private Button WideButton(string name, Sprite icon, string word, Color colour, Vector2 at, float width, out Text label)
+        {
+            RectTransform rect = CozySkin.NewRect(name, _card);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.sizeDelta = new Vector2(width, 110f);
+            rect.anchoredPosition = at;
+            var face = rect.gameObject.AddComponent<Image>();
+            face.color = colour;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = face;
+            label = Label(rect, "Label", word, 30, CozySkin.Paper);
+            CozySkin.StyleButton(face, label);
+            label.rectTransform.offsetMin = new Vector2(label.rectTransform.offsetMin.x + 70f, label.rectTransform.offsetMin.y);
+            Image glyph = CozySkin.AddImage(rect, "Icon", icon, CozySkin.Paper, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
+            glyph.preserveAspect = true;
+            glyph.raycastTarget = false;
+            glyph.rectTransform.sizeDelta = new Vector2(54f, 54f);
+            glyph.rectTransform.anchoredPosition = new Vector2(52f, 4f);
+            button.onClick.AddListener(() =>
+            {
+                if (Application.isPlaying) FeelTweens.PunchScale(button.transform, 0.07f, 0.22f);
+            });
+            return button;
+        }
+
+        private static Text Label(RectTransform parent, string name, string text, int size, Color colour)
+        {
+            RectTransform rect = CozySkin.NewRect(name, parent);
+            CozySkin.Inset(rect, 0f);
+            var label = rect.gameObject.AddComponent<Text>();
+            label.text = text;
+            label.fontSize = size;
+            label.color = colour;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.raycastTarget = false;
+            CozySkin.StyleText(label, true);
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = Mathf.Min(size, 16);
+            label.resizeTextMaxSize = size;
+            return label;
+        }
+    }
+}

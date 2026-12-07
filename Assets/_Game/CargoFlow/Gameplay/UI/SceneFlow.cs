@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using CargoFlow.Gameplay.Feel;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -66,6 +67,12 @@ namespace CargoFlow.Gameplay.UI
             {
                 if (entry.Scene != scene) continue;
                 kicker = "LEVEL " + entry.Number;
+                // a chapter's first level names the chapter; a level with house rules warns of them
+                if (LevelCatalogue.Levels.Count(e => e.Chapter == entry.Chapter && e.Number < entry.Number) == 0)
+                    kicker += "  ·  CHAPTER " + entry.Chapter;
+                LevelDefinition level = LevelDefinition.Of(entry.Level);
+                if (level.PlanSeconds.HasValue) kicker += "  ·  " + PlanClock.Format(level.PlanSeconds.Value) + " ON THE CLOCK";
+                else if (level.UndoLimit.HasValue) kicker += "  ·  " + level.UndoLimit.Value + " UNDOS";
                 title = entry.Name.ToUpperInvariant();
                 return;
             }

@@ -16,8 +16,9 @@ namespace CargoFlow.Gameplay
 
         public sealed class Entry
         {
-            public Entry(int number, LevelId level, string id, string name, string scene)
+            public Entry(int number, LevelId level, string id, string name, string scene, int chapter = 1)
             {
+                Chapter = chapter;
                 Number = number;
                 Level = level;
                 Id = id;
@@ -33,6 +34,16 @@ namespace CargoFlow.Gameplay
             /// <summary>A short name for the map.</summary>
             public string Name { get; }
             public string Scene { get; }
+            /// <summary>1 Learn the Ropes, 2 On the Job, 3 Rough Floors.</summary>
+            public int Chapter { get; }
+        }
+
+        /// <summary>The chapters' names, by chapter number (1-based).</summary>
+        public static readonly string[] ChapterNames = { "", "Learn the Ropes", "On the Job", "Rough Floors" };
+
+        public static string ChapterName(int chapter)
+        {
+            return chapter > 0 && chapter < ChapterNames.Length ? ChapterNames[chapter] : "Chapter " + chapter;
         }
 
         private static readonly Entry[] Order =
@@ -45,7 +56,29 @@ namespace CargoFlow.Gameplay
             new Entry(6, LevelId.Level06SideRoad, Level06_SideRoad.LevelId, "Side Road", "CargoFlowLevel06_SideRoad"),
             new Entry(7, LevelId.Level07SortItOut, Level07_SortItOut.LevelId, "Sort It Out", "CargoFlowLevel07_SortItOut"),
             new Entry(8, LevelId.Level08RushHour, Level08_RushHour.LevelId, "Rush Hour", "CargoFlowLevel08_RushHour"),
+            Authored(9, LevelId.Level09LongHaul),
+            Authored(10, LevelId.Level10SplitShift),
+            Authored(11, LevelId.Level11TwoLines),
+            Authored(12, LevelId.Level12TopShelf),
+            Authored(13, LevelId.Level13ThreeOfAKind),
+            Authored(14, LevelId.Level14CratesInTheWay),
+            Authored(15, LevelId.Level15Stockroom),
+            Authored(16, LevelId.Level16RushOrder),
+            Authored(17, LevelId.Level17NightShift),
         };
+
+        private static Entry Authored(int number, LevelId level)
+        {
+            LevelSpec spec = AuthoredLevels.Spec(level);
+            return new Entry(number, level, spec.Id, spec.Name, spec.Scene, spec.Chapter);
+        }
+
+        /// <summary>The level's number on the map, or 0 for one not in the journey.</summary>
+        public static int NumberOf(string levelId)
+        {
+            int i = IndexOf(levelId);
+            return i >= 0 ? Order[i].Number : 0;
+        }
 
         public static IReadOnlyList<Entry> Levels => Order;
 

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using CargoFlow.Gameplay.Feel;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -39,6 +40,10 @@ namespace CargoFlow.Gameplay.UI
         {
             if (GameObject.Find(SceneRootName) == null || FindFirstObjectByType<HomeMenu>() != null) return;
             CargoFlowPlanBootstrap.EnsureEventSystem();
+            // stars earned before coins existed are paid for once
+            var ids = new System.Collections.Generic.List<string>();
+            foreach (LevelCatalogue.Entry entry in LevelCatalogue.Levels) ids.Add(entry.Id);
+            Economy.CoinRewards.SettleEarlierStars(ids, RatingStore.Best);
             HomeMenu menu = Create(RatingStore.Best);
             if (_openOnLevels) menu.ShowLevels(false);
             _openOnLevels = false;
@@ -56,7 +61,9 @@ namespace CargoFlow.Gameplay.UI
         private MenuDiorama _diorama;
         private RectTransform _safe, _titlePanel, _levelsTop, _levelsBottom, _credits;
         private CanvasGroup _titleGroup, _levelsGroup, _bottomGroup;
-        private Text _caption, _starCount, _soundLabel;
+        private Text _caption, _starCount, _soundLabel, _chapterText, _coinCount;
+        private RectTransform[] _chapters; // a track page per chapter, index = chapter number - 1
+        private int _chapter = 1;
         private Image _soundIcon;
         private RectTransform[] _nodes;
         private GlowPulse[] _glows;
@@ -91,6 +98,10 @@ namespace CargoFlow.Gameplay.UI
         public string SelectedScene => _selected >= 0 ? LevelCatalogue.Levels[_selected].Scene : null;
         public string Caption => _caption.text;
         public string StarCount => _starCount.text;
+        /// <summary>The chapter whose stops the track shows (1-based).</summary>
+        public int Chapter => _chapter;
+        public int ChapterCount => _chapters.Length;
+        public string ChapterTitle => _chapterText.text;
         /// <summary>True on level select (or on the way there), false on the title screen.</summary>
         public bool OnLevels => _target > 0.5f;
 
@@ -112,6 +123,7 @@ namespace CargoFlow.Gameplay.UI
             BuildTitle();
             BuildLevels();
             BuildStarCount();
+            BuildCoinCount();
             BuildCredits();
         }
 
@@ -201,8 +213,12 @@ namespace CargoFlow.Gameplay.UI
                 SettingsPanel.Open(false, RefreshSound);
             });
 
+            Button shop = SignButton(_titlePanel, "ShopButton", "SHOP", CozySkin.Terracotta, CozySkin.Paper, CozySkin.Coin,
+                new Vector2(0.52f, 0.075f), new Vector2(0.82f, 0.185f), -1f, 44);
+            shop.onClick.AddListener(OpenShop);
+
             Button credits = SignButton(_titlePanel, "CreditsButton", "CREDITS", CozySkin.Wood, CozySkin.Paper, null,
-                new Vector2(0.18f, 0.075f), new Vector2(0.82f, 0.185f), 1f, 44);
+                new Vector2(0.18f, 0.075f), new Vector2(0.48f, 0.185f), 1f, 44);
             credits.onClick.AddListener(() =>
             {
                 Tap();
@@ -229,11 +245,23 @@ namespace CargoFlow.Gameplay.UI
             });
 
             RectTransform chapter = Sign(_levelsTop, "Chapter", CozySkin.Wood, new Vector2(0.3f, 0.2f), new Vector2(0.7f, 0.88f), 0f);
-            Text chapterText = Label(chapter, "Text", "CHAPTER 1  ·  THE DEPOT", 50, true, CozySkin.Paper);
-            chapterText.rectTransform.offsetMin = new Vector2(40f, CozySkin.Lip);
-            chapterText.rectTransform.offsetMax = new Vector2(-40f, 0f);
-            Fit(chapterText, 24, 50);
-            chapterText.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.3f);
+            _chapterText = Label(chapter, "Text", string.Empty, 50, true, CozySkin.Paper);
+            _chapterText.rectTransform.offsetMin = new Vector2(40f, CozySkin.Lip);
+            _chapterText.rectTransform.offsetMax = new Vector2(-40f, 0f);
+            Fit(_chapterText, 24, 50);
+            _chapterText.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.3f);
+
+            // either side of the sign: the chapter before and after
+            RectTransform prev = RoundButton(_levelsTop, "ChapterPrev", CozySkin.Wood, CozySkin.Back, Vector2.zero, 104f);
+            prev.anchorMin = prev.anchorMax = new Vector2(0.255f, 0.54f);
+            prev.pivot = new Vector2(0.5f, 0.5f);
+            prev.anchoredPosition = Vector2.zero;
+            prev.GetComponent<Button>().onClick.AddListener(() => StepChapter(-1));
+            RectTransform next = RoundButton(_levelsTop, "ChapterNext", CozySkin.Wood, CozySkin.Play, Vector2.zero, 104f);
+            next.anchorMin = next.anchorMax = new Vector2(0.745f, 0.54f);
+            next.pivot = new Vector2(0.5f, 0.5f);
+            next.anchoredPosition = Vector2.zero;
+            next.GetComponent<Button>().onClick.AddListener(() => StepChapter(1));
 
             // bottom: the level track on a steel plate, the chosen level's name, and PLAY
             _levelsBottom = CozySkin.NewRect("LevelsBottom", _safe);
@@ -243,8 +271,11 @@ namespace CargoFlow.Gameplay.UI
             _levelsBottom.sizeDelta = new Vector2(0f, 470f);
             _bottomGroup = _levelsBottom.gameObject.AddComponent<CanvasGroup>();
 
-            // a longer chapter gets a wider track, so its stops keep their size and room between them
-            float side = LevelCatalogue.Count > 5 ? 0.05f : 0.14f;
+            // the track is as wide as the longest chapter needs, so every stop keeps its size and room between them
+            int chapters = 1, longest = 0;
+            foreach (LevelCatalogue.Entry e in LevelCatalogue.Levels) chapters = Mathf.Max(chapters, e.Chapter);
+            for (int c = 1; c <= chapters; c++) longest = Mathf.Max(longest, LevelCatalogue.Levels.Count(e => e.Chapter == c));
+            float side = longest > 5 ? 0.05f : 0.14f;
             Image track = CozySkin.AddImage(_levelsBottom, "Track", CozySkin.Plate, CozySkin.Steel, new Vector2(side, 0.36f), new Vector2(1f - side, 0.74f));
             track.type = Image.Type.Sliced;
             track.preserveAspect = false;
@@ -257,16 +288,24 @@ namespace CargoFlow.Gameplay.UI
             stripe.rectTransform.offsetMin = new Vector2(18f, -26f);
             stripe.rectTransform.offsetMax = new Vector2(-18f, -12f);
 
+            // one page of stops per chapter on the same plate; only the chosen chapter's page shows
             int count = LevelCatalogue.Count;
             _nodes = new RectTransform[count];
             _glows = new GlowPulse[count];
             _locked = new bool[count];
-            for (int i = 0; i < count; i++)
+            _chapters = new RectTransform[chapters];
+            for (int c = 1; c <= chapters; c++)
             {
-                float x = (i + 0.5f) / count;
-                if (i + 1 < count) Chevrons(track.rectTransform, x, (i + 1.5f) / count, LevelCatalogue.Stars(i, _stars) > 0, count > 5 ? 1 : 3);
+                RectTransform page = CozySkin.NewRect("Chapter" + c, track.rectTransform);
+                CozySkin.Inset(page, 0f);
+                _chapters[c - 1] = page;
+                int[] members = Enumerable.Range(0, count).Where(i => LevelCatalogue.Levels[i].Chapter == c).ToArray();
+                int n = members.Length;
+                for (int j = 0; j + 1 < n; j++)
+                    Chevrons(page, (j + 0.5f) / n, (j + 1.5f) / n, LevelCatalogue.Stars(members[j], _stars) > 0, n > 5 ? 1 : 3);
+                for (int j = 0; j < n; j++) _nodes[members[j]] = BuildNode(page, members[j], (j + 0.5f) / n);
             }
-            for (int i = 0; i < count; i++) _nodes[i] = BuildNode(track.rectTransform, i, (i + 0.5f) / count);
+            ShowChapter(1, false);
 
             Image label = CozySkin.AddImage(_levelsBottom, "Caption", CozySkin.Ribbon, CozySkin.KraftLight, new Vector2(0.3f, 0.78f), new Vector2(0.7f, 0.91f));
             label.type = Image.Type.Sliced;
@@ -345,6 +384,45 @@ namespace CargoFlow.Gameplay.UI
                     travelled ? CozySkin.Gold : new Color(1f, 1f, 1f, 0.28f), new Vector2(x, 0.58f), new Vector2(x, 0.58f));
                 arrow.rectTransform.sizeDelta = new Vector2(26f, 26f);
             }
+        }
+
+        /// <summary>Opens the shop card; the purse on the map is brought up to date when it closes.</summary>
+        public void OpenShop()
+        {
+            Tap();
+            ShopPanel.Open(RefreshCoins);
+        }
+
+        public string CoinCount => _coinCount.text;
+
+        private void RefreshCoins()
+        {
+            if (_coinCount != null) _coinCount.text = Economy.Wallet.Balance.ToString("N0");
+        }
+
+        // the coins, a pill under the stars; a tap opens the shop
+        private void BuildCoinCount()
+        {
+            RectTransform pill = CozySkin.NewRect("CoinCount", _safe);
+            pill.anchorMin = pill.anchorMax = pill.pivot = new Vector2(1f, 1f);
+            pill.sizeDelta = new Vector2(250f, 96f);
+            pill.anchoredPosition = new Vector2(-36f, -36f - 96f - 16f); // under the stars
+            var image = pill.gameObject.AddComponent<Image>();
+            image.sprite = CozySkin.Panel;
+            image.type = Image.Type.Sliced;
+            image.color = CozySkin.KraftLight;
+            var button = pill.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(OpenShop);
+            var shadow = pill.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.3f);
+            shadow.effectDistance = new Vector2(0f, -6f);
+            Image coin = CozySkin.AddImage(pill, "Coin", CozySkin.Coin, CozySkin.Gold, new Vector2(0.06f, 0.14f), new Vector2(0.36f, 0.86f));
+            coin.preserveAspect = true;
+            coin.raycastTarget = false;
+            _coinCount = Label(pill, "Count", string.Empty, 40, true, CozySkin.Marker);
+            _coinCount.rectTransform.anchorMin = new Vector2(0.36f, 0f);
+            RefreshCoins();
         }
 
         private void BuildStarCount()
@@ -531,6 +609,7 @@ namespace CargoFlow.Gameplay.UI
             _selected = index;
             for (int i = 0; i < _glows.Length; i++) _glows[i].On = i == index;
             LevelCatalogue.Entry entry = LevelCatalogue.Levels[index];
+            ShowChapter(entry.Chapter, false);
             _caption.text = "LEVEL " + entry.Number + "  ·  " + entry.Name.ToUpperInvariant();
             for (int i = 0; i < _nodes.Length; i++)
             {
@@ -547,6 +626,51 @@ namespace CargoFlow.Gameplay.UI
                 FeelTweens.PunchScale(_caption.transform.parent, 0.05f, 0.3f);
             }
             return true;
+        }
+
+        /// <summary>Shows a chapter's page of the track and its name on the sign.</summary>
+        public void ShowChapter(int chapter, bool feedback = true)
+        {
+            chapter = Mathf.Clamp(chapter, 1, _chapters.Length);
+            bool changed = chapter != _chapter;
+            _chapter = chapter;
+            for (int c = 0; c < _chapters.Length; c++) _chapters[c].gameObject.SetActive(c == chapter - 1);
+            _chapterText.text = "CHAPTER " + chapter + "  ·  " + LevelCatalogue.ChapterName(chapter).ToUpperInvariant();
+            Transform top = _levelsTop;
+            SetArrow(top.Find("ChapterPrev"), chapter > 1);
+            SetArrow(top.Find("ChapterNext"), chapter < _chapters.Length);
+            if (!changed || !feedback || !Application.isPlaying) return;
+            if (_audio != null) _audio.Play(Sfx.Select, 0.6f, 1.1f);
+            FeelTweens.PunchScale(_chapterText.transform.parent, 0.05f, 0.3f);
+            int k = 0;
+            for (int i = 0; i < _nodes.Length; i++)
+                if (LevelCatalogue.Levels[i].Chapter == chapter) FeelTweens.PopIn(_nodes[i], 0.3f, 0.3f, 0.04f * k++);
+        }
+
+        private static void SetArrow(Transform arrow, bool on)
+        {
+            if (arrow == null) return;
+            arrow.GetComponent<Button>().interactable = on;
+            var group = arrow.GetComponent<CanvasGroup>();
+            if (group == null) group = arrow.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = on ? 1f : 0.35f;
+        }
+
+        // the arrows: the next chapter's first open level is chosen if there is one, else the page is only shown
+        private void StepChapter(int step)
+        {
+            int target = Mathf.Clamp(_chapter + step, 1, _chapters.Length);
+            if (target == _chapter) return;
+            Tap();
+            int pick = -1;
+            for (int i = 0; i < _nodes.Length; i++)
+            {
+                if (LevelCatalogue.Levels[i].Chapter != target || _locked[i]) continue;
+                pick = i;
+                if (LevelCatalogue.Stars(i, _stars) == 0) break; // the first not yet delivered
+            }
+            ShowChapter(target); // first, so the new page pops in
+            if (pick >= 0) Select(pick, false);
         }
 
         private void OnNode(int index)
@@ -571,7 +695,9 @@ namespace CargoFlow.Gameplay.UI
             FeelTweens.PopIn(_titlePanel.Find("SoundButton"), 0.5f, 0.4f, 0.4f);
             FeelTweens.PopIn(_titlePanel.Find("SettingsButton"), 0.5f, 0.4f, 0.45f);
             FeelTweens.PopIn(_titlePanel.Find("CreditsButton"), 0.5f, 0.4f, 0.5f);
-            for (int i = 0; i < _nodes.Length; i++) FeelTweens.PopIn(_nodes[i], 0.3f, 0.4f, 0.1f + 0.08f * i);
+            int k = 0;
+            for (int i = 0; i < _nodes.Length; i++)
+                if (LevelCatalogue.Levels[i].Chapter == _chapter) FeelTweens.PopIn(_nodes[i], 0.3f, 0.4f, 0.1f + 0.08f * k++);
         }
 
         // ---------- Life ----------

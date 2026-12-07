@@ -13,12 +13,13 @@ using Object = UnityEngine.Object;
 namespace CargoFlow.EditorTools
 {
     /// <summary>
-    /// Builds the scenes of the chapter's later levels (05–08) from their level data, starting each from a copy of the
+    /// Builds the scenes of the levels from 05 on (chapter 1's last four and every level written as data in
+    /// <see cref="AuthoredLevels"/>) from their level data, starting each from a copy of the
     /// diverter test room (factory, light, scanner, one source machine, two receivers, the framed camera). The machines
     /// are moved, turned, copied or removed to stand where the level's sources, docks and scanner belt are; every parcel
     /// in the manifest gets its own scene object waiting at its source; the bench component is replaced by a
     /// LevelSelection. The machines' models are not changed, only placed. The test room is only read.
-    /// Menu: CargoFlow ▸ Levels ▸ Build Levels 05–08. Rebuilding replaces those scene files and puts them in the build.
+    /// Menu: CargoFlow ▸ Levels ▸ Build Level Scenes (05 onwards). Rebuilding replaces those scene files and puts them in the build.
     /// </summary>
     public static class CF_LevelSceneBuilder
     {
@@ -32,7 +33,8 @@ namespace CargoFlow.EditorTools
 
         /// <summary>The levels this builder makes, with the scene each is played in.</summary>
         public static readonly LevelId[] Levels =
-            { LevelId.Level05TwoDoors, LevelId.Level06SideRoad, LevelId.Level07SortItOut, LevelId.Level08RushHour };
+            new[] { LevelId.Level05TwoDoors, LevelId.Level06SideRoad, LevelId.Level07SortItOut, LevelId.Level08RushHour }
+                .Concat(AuthoredLevels.Specs.Select(s => s.Level)).ToArray();
 
         public static string ScenePath(LevelId level)
         {
@@ -40,8 +42,19 @@ namespace CargoFlow.EditorTools
             return Folder + "/" + entry.Scene + ".unity";
         }
 
-        [MenuItem("CargoFlow/Levels/Build Levels 05-08")]
+        [MenuItem("CargoFlow/Levels/Build Level Scenes (05 onwards)")]
         public static void BuildMenu() { Debug.Log("[Cargo Flow] " + BuildAll()); }
+
+        /// <summary>Builds only the levels written as data (chapters 2 and 3), leaving 05–08 as they are.</summary>
+        public static string BuildAuthored()
+        {
+            if (EditorApplication.isPlaying) return "Stop Play Mode first.";
+            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/_Game/CargoFlow/Scenes", "Levels");
+            var report = new List<string>();
+            foreach (LevelSpec spec in AuthoredLevels.Specs) report.Add(Build(spec.Level));
+            AddToBuild();
+            return string.Join("; ", report);
+        }
 
         public static string BuildAll()
         {
@@ -201,7 +214,7 @@ namespace CargoFlow.EditorTools
                 case LevelId.Level06SideRoad: return cell == Level06_SideRoad.ScannerCell;
                 case LevelId.Level07SortItOut: return cell == Level07_SortItOut.ScannerCell;
                 case LevelId.Level08RushHour: return cell == Level08_RushHour.ScannerCell;
-                default: return false;
+                default: return AuthoredLevels.Spec(level)?.Scanner == cell;
             }
         }
 

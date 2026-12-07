@@ -1,6 +1,6 @@
 # CargoFlow — Latest Session Handoff (read this first in a new session)
 
-**Last updated:** 2026-12-07 (Opus 5.5; latest task: **M1 ledger/score verified in the Editor — awaiting owner review/commit**; M0 checkpoint done)
+**Last updated:** 2026-12-07 (Opus 5.5; latest task: **Chapters 1–3, Chapter 3 rules, coins/skins/shop — committed locally, not pushed**)
 **Project:** `D:\CargoFlow` · Unity 6000.3.9f1 · URP 17.3.0 · Android-first, landscape-only, Web later
 **Roadmap (approved 2026-12-07):** `D:\CargoFlow_Reports\PRODUCTION_PLAN\00–15` — milestones and gates in doc 14.
 Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (no v004 exists).
@@ -11,9 +11,97 @@ Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
 
 > Read `AGENTS.md`, `CLAUDE.md`, then `Documentation/Production/SESSION_HANDOFF_LATEST.md` and
 > `D:\CargoFlow_Reports\PRODUCTION_PLAN\14_MILESTONE_BACKLOG_AND_APPROVAL_GATES.md`. Verify git status and `unity status`,
-> The Unity Editor must be open. M1 is verified (see section M1); if I have approved it, commit M1 (scripts + 4 .meta
-> files + `ProjectSettings/EditorBuildSettings.asset`), then start **M2 (level data pipeline)** per doc 14.
-> Update the handoffs at the end.
+> The Unity Editor must be open. Chapters 1–3, Chapter 3 rules and the coin/skin shop are committed (see the first
+> section). Ask me for my play-through notes on Levels 1–17 and tune them; then continue with doc 14's next milestone.
+> Store/ads stay offline until I approve a package and A3. Update the handoffs at the end.
+
+## Chapters, Chapter 3 rules, coins and skins (2026-12-07, owner request "add all these properly … commit and go")
+
+Owner asked (same day, after M1): centred level title / bulb hint, centred corner icon, top-down placement with
+particles and a fall impact, a hand tutorial for each new piece in Chapter 1, more levels in three chapters (learn /
+play / obstacles), few undos and timers later, cargo skins bought with coins, IAP to remove ads. Commits on
+`production/checkpoint-2026-12` (local only, **not pushed** — no GitHub sign-in on this machine):
+
+- `b8e67db` M1 (ledger, score, mistakes on the result cards).
+- `5f740ed` HUD level card ("LEVEL 7" centred, bulb before the goal), centred piece icons, set-down placement
+  (`FeelTweens.SetDown`) with dust + glints, fall whoosh/thud/impact (`FeelParticles.Impact`).
+- Commit "Chapters 1–3, Chapter 3 rules, coins, cargo skins and shop" (the commit after `5f740ed`; see `git log`):
+  everything below.
+
+### Chapter 1 lessons (one new piece per level)
+- `Gameplay/Tutorial/PieceLesson.cs` (new): `LessonHint` (piece, cell, facing, optional sort rule) and a stage machine
+  PickPiece → TurnPiece → PlacePiece → (SelectSorter → SetSort) → FinishRoute → PressRun → Watch/TryAgain → Done.
+  Reads the plan only; if the player goes their own way it stops pointing.
+- `TutorialOverlay`: lessons replace the per-piece cards; round soft spotlight (`SpotSprite`, `SpotRadius`), ring
+  frame, caption at the top of the screen (not the middle). Hints: L2 Corner, L3 T-junction, L4 Cross, L5 Diverter,
+  L6 Merger, L7 Diverter + sort B→RIGHT. Level 8 keeps the sorting card. Seen flags `cf.tutorial.piece.<Kind>`.
+
+### Chapters 2–3 as data (Levels 9–17)
+- `Gameplay/Levels/AuthoredLevels.cs` (new): `LevelSpec` (5×5, every free cell buildable, crates, undo limit, plan
+  seconds, intended solution). Ch.2 "On the Job": 09 Long Haul, 10 Split Shift, 11 Two Lines, 12 Top Shelf,
+  13 Three of a Kind. Ch.3 "Rough Floors": 14 Crates in the Way (3 undos), 15 Stockroom (2 undos, 1:00),
+  16 Rush Order (3 undos, 1:15), 17 Night Shift (2 undos, 1:30).
+- `LevelCatalogue`: 17 entries with `Chapter`; `ChapterNames`, `ChapterName()`, `NumberOf()`.
+- `LevelDefinition`: ids 9–17, `UndoLimit`, `PlanSeconds`, `Lesson`.
+- Scenes `Scenes/Levels/CargoFlowLevel09…17_*.unity` built by `CF_LevelSceneBuilder.BuildAuthored()` (menu
+  *CargoFlow ▸ Levels ▸ Build Level Scenes (05 onwards)*; copies of the diverter test room, machines only placed) and
+  added to Build Settings after Level 08.
+- Home map pages by chapter: one track page per chapter, ◀ ▶ arrows beside the chapter sign, the sign reads
+  "CHAPTER 2 · ON THE JOB"; locked chapters can be looked at but nothing locked is chosen.
+- Loading sign: "LEVEL 9 · CHAPTER 2", "LEVEL 14 · CHAPTER 3 · 3 UNDOS", "LEVEL 15 · 1:00 ON THE CLOCK".
+
+### Chapter 3 rules
+- Undo limit: `PlanSession.UndoLimit/UndosUsed/UndosLeft/RefillUndos()`; Undo and Reset each cost one, refused at 0
+  (`PlanResult.NoUndosLeft`, message "No undos left…"); refilled when the player returns to planning after a run.
+  `PlanHud` shows a count badge on UNDO and disables it at 0.
+- Planning clock: `Gameplay/PlanTimer.cs` (`PlanClock` logic + `PlanTimer` chip). Counts only in Plan mode, app
+  focused, settings closed, intro camera finished; red and ticking under 10 s; at 0 the run starts with whatever was
+  built; full again for each new attempt.
+- Crates: `PlanSetup.IsObstacle/Obstacles` (not buildable; a parcel driven into one stops like a wall).
+  `Gameplay/ObstacleDresser.cs` stacks two boxes + one on a wooden pallet per crate cell, built at level start from
+  copies of the scene's own parcel model (instanced and scaled only; the owner's asset is not changed).
+  `RunController` drops a parcel against the stack height.
+
+### Coins, skins, shop, store seam
+- `Gameplay/Economy/Economy.cs`: `ISaveStore` (PlayerPrefs / memory), `Wallet` (`cf.coins`, cap 9,999,999),
+  `CoinRewards.ForStars(bestBefore, stars)` = 20 first clear + 10 per new star (replays pay nothing).
+- `Gameplay/Economy/CargoSkins.cs`: 8 skins (Classic free; Mint/Sky 120, Berry/Sunshine 200, Lilac 300, Night 450,
+  Gold 800), `cf.skin.owned.<id>`, `cf.skin.equipped`; `SkinPainter` dyes only cardboard material slots through
+  property blocks at level start (Classic = no change at all; type tags never dyed; no material/model edited).
+- `Gameplay/Economy/StoreServices.cs`: `IPurchaseService` / `IAdService` with **offline** implementations
+  (`OfflinePurchaseService` answers Unavailable; `NoAdService` shows nothing), `Products.RemoveAds`,
+  `Entitlements` (`cf.ent.noads`, granted only when a store confirms). **No billing or ad SDK was added** — needs
+  owner approval, A3 application id and a Play Console app (gate G6/G7 in doc 14).
+- `Gameplay/UI/ShopPanel.cs`: CARGO SHOP card (purse, 8 tiles buy/USE/WORN, note line, REMOVE ADS · COMING SOON,
+  DONE). Home: SHOP sign beside CREDITS, coin purse under the star count (tap opens the shop). Win card: "+N" coin
+  sticker.
+- Icons added: `CozySkin.Clock`, `CozySkin.Coin`.
+
+### Tests (new)
+`PieceLessonTests` 13, `AuthoredLevelsTests` 39, `ChapterThreeRulesTests` 16, `EconomyTests` 13,
+`CozyUiTests.Map_PagesByChapter…`; `ChapterLevelsTests.Scene_IsDressedForItsLevel` now covers Levels 05–17.
+
+### Verification (2026-12-07, open Editor PID 2176, Device Simulator view captured at 1280×720)
+- Compile 0 errors. Full EditMode regression one class at a time: **50 classes, 898/898 passing** (before the last
+  three small fixes); after them `EconomyTests` 13/13, `CozyUiTests` 18/18, `GameFeelTests` 10/10.
+- Play Mode, Level 15: 4 crate stacks on pallets, clock chip counting (0:28 seen), UNDO ×2 badge; left alone, the clock
+  hit 0 and the run started by itself (empty route → PARCEL LOST!, chip hidden during the run).
+- Play Mode, Home: title shows SHOP beside CREDITS and the coin purse under 21/51 stars; level select shows
+  "CHAPTER 1 · LEARN THE ROPES" with ◀ ▶; CARGO SHOP card renders 8 tiles, purse, REMOVE ADS / COMING SOON, DONE.
+- Play Mode, Level 09: solution laid through `PlanSession` → LEVEL CLEAR, SCORE 1,000, 3 stars, "+50" coin sticker
+  (moved off the ribbon after the first capture showed it covering the "L").
+- Save hygiene: the test win's keys (`cf.stars/score/cleantime.Level09_LongHaul`, `cf.coins`) were deleted; the owner's
+  save has no coin keys yet, so on the next Home visit the owner gets a one-time **350 coins** for the 21 stars already
+  earned (`CoinRewards.SettleEarlierStars`). `cf.feel.reducedMotion` = 1 (owner's CALM MOTION) left as is — that is why
+  placement shows a pop instead of the set-down drop. Editor left on the Home scene, auto-tick off, nothing dirty.
+- `ProjectSettings/EditorBuildSettings.asset` saved with Levels 09–17 (additions only).
+
+### Not done / not verified
+- No physical Android device, no 16:9 capture (the simulator ignores custom resolutions), no real store or ads (needs
+  owner approval of a billing/ads package, A3 application id, Play Console app). Remove Ads therefore says COMING SOON.
+- Level fun/difficulty is checked only by tests (each level solvable, fails empty, uses every piece) — needs the
+  owner's play-through. Levels 16–17 clocks (1:15, 1:30) are first guesses.
+- Not pushed (no GitHub sign-in on this machine).
 
 ## M1 — Delivery ledger, score, mistakes (2026-12-07, verified in the Editor, not committed)
 

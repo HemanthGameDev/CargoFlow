@@ -144,7 +144,7 @@ namespace CargoFlow.Tests
         [Test]
         public void TheChapterHasEightLevels_EachNewOneTeachingOnePiece()
         {
-            Assert.AreEqual(8, LevelCatalogue.Count);
+            Assert.AreEqual(8, LevelCatalogue.Levels.Count(e => e.Chapter == 1), "chapter 1 has eight levels");
             Assert.AreEqual(1, Level05_TwoDoors.Definition().CreatePlan().GetRemaining(PieceKind.Diverter));
             Assert.AreEqual(1, Level06_SideRoad.Definition().CreatePlan().GetRemaining(PieceKind.Merger));
             Assert.IsEmpty(Level05_TwoDoors.CreateSetup().PackageTypes, "the first diverter does not sort yet");
@@ -153,10 +153,12 @@ namespace CargoFlow.Tests
                 Assert.AreEqual(LevelDefinition.Of(entry.Level).Id, entry.Id);
         }
 
-        [TestCase(LevelId.Level05TwoDoors)]
-        [TestCase(LevelId.Level06SideRoad)]
-        [TestCase(LevelId.Level07SortItOut)]
-        [TestCase(LevelId.Level08RushHour)]
+        /// <summary>Every level whose scene the level builder makes: chapter 1's last four and every authored level.</summary>
+        public static System.Collections.Generic.IEnumerable<LevelId> BuiltLevels =>
+            new[] { LevelId.Level05TwoDoors, LevelId.Level06SideRoad, LevelId.Level07SortItOut, LevelId.Level08RushHour }
+                .Concat(AuthoredLevels.Specs.Select(s => s.Level));
+
+        [TestCaseSource(nameof(BuiltLevels))]
         public void Scene_IsDressedForItsLevel(LevelId level)
         {
             LevelDefinition definition = LevelDefinition.Of(level);
@@ -211,10 +213,18 @@ namespace CargoFlow.Tests
                 }
                 Assert.IsNull(markers.Find("ParcelTemplate"));
 
-                // the scanner stands on the level's scanner belt
+                // the scanner stands on the level's scanner belt (an authored level without one hides it)
                 GameObject scanner = roots.Single(r => r.name == "PF_CF_ParcelScanner_v002");
+                LevelSpec spec = AuthoredLevels.Spec(level);
+                if (spec != null && !spec.Scanner.HasValue)
+                {
+                    Assert.IsFalse(scanner.activeSelf);
+                    return;
+                }
                 Assert.IsTrue(scanner.activeSelf);
-                Assert.IsNotNull(plan.Setup.GetFixedBelt(new GridPos(Mathf.RoundToInt(scanner.transform.position.x), Mathf.RoundToInt(scanner.transform.position.z))));
+                var scannerCell = new GridPos(Mathf.RoundToInt(scanner.transform.position.x), Mathf.RoundToInt(scanner.transform.position.z));
+                Assert.IsNotNull(plan.Setup.GetFixedBelt(scannerCell));
+                if (spec != null) Assert.AreEqual(spec.Scanner.Value, scannerCell);
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
         }

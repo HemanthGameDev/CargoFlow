@@ -56,7 +56,7 @@ namespace CargoFlow.Gameplay
             LevelDefinition level = merging != null ? merging.Definition() : bench != null ? bench.Definition()
                 : LevelDefinition.Of(selection != null ? selection.Level : LevelId.Level01);
 
-            var session = new PlanSession(level.CreatePlan());
+            var session = new PlanSession(level.CreatePlan()) { UndoLimit = level.UndoLimit };
             var style = root.GetComponent<BoardPresentationStyle>();   // optional: continuous floor presentation
 
             var view = gameObject.AddComponent<PlanBoardView>();
@@ -66,6 +66,12 @@ namespace CargoFlow.Gameplay
                 MaterialOf(root, "Environment/Table"),             // cream: selectable-cell frame
                 root.GetComponent<ConveyorVisualSet>(),            // optional: null keeps the procedural belts
                 style);
+
+            // chapter 3: crates on the obstacle cells
+            ObstacleDresser.Dress(root, session.Plan.Setup, view.FloorHeight);
+
+            // the parcels wear the cargo skin chosen in the shop (a dye through property blocks; the art is untouched)
+            Economy.SkinPainter.Paint(root, Economy.CargoSkins.Equipped);
 
             var input = gameObject.AddComponent<PlanInputController>();
             if (style != null)
@@ -101,14 +107,18 @@ namespace CargoFlow.Gameplay
 
             // an establishing shot along a spline from the depot to the play view (a framed camera only)
             var framing = camera.GetComponent<BoardCameraFraming>();
+            LevelIntroCamera intro = null;
             if (framing != null && session.Plan.Setup.Docks.Count > 0)
             {
                 var setup = session.Plan.Setup;
                 Simulation.Planning.GridMapper.CellCenter(setup.Docks[0].Position, out float dx, out float dz);
                 var depot = new Vector3(dx, view.FloorHeight, dz);
                 var centre = new Vector3((setup.Width - 1) * 0.5f, view.FloorHeight, (setup.Height - 1) * 0.5f);
-                LevelIntroCamera.Play(camera, depot, centre, input, framing, camera.GetComponent<CameraJuice>());
+                intro = LevelIntroCamera.Play(camera, depot, centre, input, framing, camera.GetComponent<CameraJuice>());
             }
+
+            // chapter 3: some levels give the planning a clock; at zero the shift starts with whatever was built
+            if (level.PlanSeconds.HasValue) PlanTimer.Attach(gameObject, run, hud, level.PlanSeconds.Value, intro);
         }
 
         private static Material MaterialOf(Transform root, string path)

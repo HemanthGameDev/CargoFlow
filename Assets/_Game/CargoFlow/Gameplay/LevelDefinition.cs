@@ -1,4 +1,5 @@
 using System;
+using CargoFlow.Gameplay.Tutorial;
 using CargoFlow.Simulation;
 using CargoFlow.Simulation.Planning;
 
@@ -14,7 +15,16 @@ namespace CargoFlow.Gameplay
         Level05TwoDoors = 4,
         Level06SideRoad = 5,
         Level07SortItOut = 6,
-        Level08RushHour = 7
+        Level08RushHour = 7,
+        Level09LongHaul = 8,
+        Level10SplitShift = 9,
+        Level11TwoLines = 10,
+        Level12TopShelf = 11,
+        Level13ThreeOfAKind = 12,
+        Level14CratesInTheWay = 13,
+        Level15Stockroom = 14,
+        Level16RushOrder = 15,
+        Level17NightShift = 16
     }
 
     /// <summary>
@@ -50,6 +60,22 @@ namespace CargoFlow.Gameplay
             DropsLostParcels = dropsLostParcels;
         }
 
+        /// <summary>How many undos a plan may use on this level; null is unlimited (chapter 3 limits them).</summary>
+        public int? UndoLimit { get; internal set; }
+
+        /// <summary>Seconds to plan before the shift starts by itself; null is no clock.</summary>
+        public int? PlanSeconds { get; internal set; }
+
+        /// <summary>Where the level's new piece goes, for its hand-guided lesson; null on a level that brings in nothing new.</summary>
+        public LessonHint? Lesson { get; private set; }
+
+        /// <summary>Sets <see cref="Lesson"/>; returns this definition.</summary>
+        public LevelDefinition WithLesson(LessonHint hint)
+        {
+            Lesson = hint;
+            return this;
+        }
+
         public BuildPlan CreatePlan() { return new BuildPlan(_setup()); }
 
         public BoardState CreateStartState(BoardLayout layout) { return _start(layout); }
@@ -66,7 +92,7 @@ namespace CargoFlow.Gameplay
                 case LevelId.Level06SideRoad: return Level06_SideRoad.Definition();
                 case LevelId.Level07SortItOut: return Level07_SortItOut.Definition();
                 case LevelId.Level08RushHour: return Level08_RushHour.Definition();
-                default: throw new ArgumentOutOfRangeException(nameof(id));
+                default: return AuthoredLevels.Definition(id);
             }
         }
     }

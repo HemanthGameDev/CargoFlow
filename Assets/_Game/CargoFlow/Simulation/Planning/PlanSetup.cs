@@ -111,6 +111,12 @@ namespace CargoFlow.Simulation.Planning
         /// <summary>True for walls, sources, docks and fixed belts. False for free cells and for cells outside the board.</summary>
         public bool IsBlocked(GridPos p) { return _blocked.Contains(p) || HasFixedObject(p); }
 
+        /// <summary>True for a cell with an obstacle (crates) on it, not a machine or fixed belt.</summary>
+        public bool IsObstacle(GridPos p) { return _blocked.Contains(p); }
+
+        /// <summary>The cells with obstacles on them.</summary>
+        public System.Collections.Generic.IEnumerable<GridPos> Obstacles => _blocked;
+
         public bool IsBuildable(GridPos p) { return _buildable.Contains(p); }
 
         /// <summary>The level's own belt on the cell, or null.</summary>

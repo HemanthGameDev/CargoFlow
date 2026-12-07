@@ -110,7 +110,7 @@ namespace CargoFlow.Tests
         [Test]
         public void Journey_RunsLevelOneToEight_EachInItsOwnScene()
         {
-            Assert.AreEqual(8, LevelCatalogue.Count);
+            Assert.AreEqual(17, LevelCatalogue.Count, "three chapters: 8 + 5 + 4");
             LevelId[] order =
             {
                 LevelId.Level01, LevelId.Level02FirstTurn, LevelId.Level03ChooseYourRoute, LevelId.Level04TheCrossroad,
@@ -125,7 +125,8 @@ namespace CargoFlow.Tests
                 Assert.AreEqual(i, LevelCatalogue.IndexOf(entry.Id));
             }
             Assert.AreEqual(LevelCatalogue.Levels[1].Id, LevelCatalogue.Next(LevelCatalogue.Levels[0].Id).Id);
-            Assert.IsNull(LevelCatalogue.Next(LevelCatalogue.Levels[7].Id), "nothing after the last level");
+            Assert.AreEqual(LevelId.Level09LongHaul, LevelCatalogue.Next(LevelCatalogue.Levels[7].Id).Level, "chapter 1 leads into chapter 2");
+            Assert.IsNull(LevelCatalogue.Next(LevelCatalogue.Levels[LevelCatalogue.Count - 1].Id), "nothing after the last level");
             Assert.IsNull(LevelCatalogue.Next("DiverterTestBench"), "a test bench is not in the journey");
         }
 
@@ -287,13 +288,48 @@ namespace CargoFlow.Tests
             root.sizeDelta = new Vector2(1080f * width / height, 1080f);
             Rect screen = Bounds(root);
 
-            string[] title = { "TitlePanel/Logo", "TitlePanel/PlayButton", "TitlePanel/SoundButton", "TitlePanel/SettingsButton", "TitlePanel/CreditsButton", "StarCount" };
-            AssertLaidOut(menu, screen, title, new[] { "TitlePanel/PlayButton", "TitlePanel/SoundButton", "TitlePanel/SettingsButton", "TitlePanel/CreditsButton" });
+            string[] title = { "TitlePanel/Logo", "TitlePanel/PlayButton", "TitlePanel/SoundButton", "TitlePanel/SettingsButton", "TitlePanel/CreditsButton",
+                "TitlePanel/ShopButton", "StarCount", "CoinCount" };
+            AssertLaidOut(menu, screen, title, new[] { "TitlePanel/PlayButton", "TitlePanel/SoundButton", "TitlePanel/SettingsButton", "TitlePanel/CreditsButton",
+                "TitlePanel/ShopButton", "CoinCount" });
 
             menu.ShowLevels(false);
-            var levels = new List<string> { "LevelsTop/BackButton", "LevelsTop/Chapter", "StarCount", "LevelsBottom/Caption", "LevelsBottom/PlayLevelButton" };
-            for (int i = 1; i <= LevelCatalogue.Count; i++) levels.Add("LevelsBottom/Track/Level" + i);
-            AssertLaidOut(menu, screen, levels.ToArray(), levels.Where(p => p.Contains("Button") || p.Contains("/Level")).ToArray());
+            for (int chapter = 1; chapter <= menu.ChapterCount; chapter++)
+            {
+                menu.ShowChapter(chapter, false);
+                var levels = new List<string> { "LevelsTop/BackButton", "LevelsTop/ChapterPrev", "LevelsTop/Chapter", "LevelsTop/ChapterNext",
+                    "StarCount", "CoinCount", "LevelsBottom/Caption", "LevelsBottom/PlayLevelButton" };
+                foreach (LevelCatalogue.Entry entry in LevelCatalogue.Levels.Where(e => e.Chapter == chapter))
+                    levels.Add("LevelsBottom/Track/Chapter" + chapter + "/Level" + entry.Number);
+                AssertLaidOut(menu, screen, levels.ToArray(), levels.Where(p => p.Contains("Button") || p.Contains("/Level") || p.Contains("ChapterP") || p.Contains("ChapterN")).ToArray());
+            }
+        }
+
+        [Test]
+        public void Map_PagesByChapter_AndTheArrowsStepThroughThem()
+        {
+            var stars = LevelCatalogue.Levels.Where(e => e.Chapter == 1).ToDictionary(e => e.Id, e => 2);
+            HomeMenu menu = HomeMenu.Create(id => stars.TryGetValue(id, out int s) ? s : 0);
+            _made.Add(menu.gameObject);
+            Assert.AreEqual(3, menu.ChapterCount);
+            Assert.AreEqual(2, menu.Chapter, "the next level to play is the first of chapter 2");
+            StringAssert.Contains("ON THE JOB", menu.ChapterTitle);
+            Transform track = menu.transform.Find("SafeArea/LevelsBottom/Track");
+            Assert.IsFalse(track.Find("Chapter1").gameObject.activeSelf);
+            Assert.IsTrue(track.Find("Chapter2").gameObject.activeSelf);
+
+            Transform top = menu.transform.Find("SafeArea/LevelsTop");
+            top.Find("ChapterPrev").GetComponent<Button>().onClick.Invoke();
+            Assert.AreEqual(1, menu.Chapter);
+            Assert.IsFalse(top.Find("ChapterPrev").GetComponent<Button>().interactable, "no chapter before the first");
+            Assert.AreEqual(1, LevelCatalogue.Levels[menu.Selected].Chapter, "a level of the page shown is chosen");
+
+            top.Find("ChapterNext").GetComponent<Button>().onClick.Invoke();
+            top.Find("ChapterNext").GetComponent<Button>().onClick.Invoke();
+            Assert.AreEqual(3, menu.Chapter, "a locked chapter can still be looked at");
+            Assert.IsTrue(menu.IsLocked(LevelCatalogue.Levels.Count - 1));
+            Assert.AreEqual(2, LevelCatalogue.Levels[menu.Selected].Chapter, "but nothing locked is chosen");
+            Assert.IsFalse(top.Find("ChapterNext").GetComponent<Button>().interactable);
         }
 
         private static void AssertLaidOut(HomeMenu menu, Rect screen, string[] paths, string[] controls)

@@ -82,6 +82,7 @@ namespace CargoFlow.Simulation.Planning
                 case PlanResult.NothingToUndo: return "Nothing to undo.";
                 case PlanResult.BadConnection: return "That belt would not connect there. Rotate it or pick another cell.";
                 case PlanResult.NotSortable: return "Only a Diverter sorts packages. Tap a Diverter first.";
+                case PlanResult.NoUndosLeft: return "No undos left. RUN it, or try again after the run.";
                 default: return "That did not work.";
             }
         }

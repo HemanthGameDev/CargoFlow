@@ -700,6 +700,39 @@ namespace CargoFlow.Gameplay
             }
         }
 
+        private Text _undoCount;
+
+        // on a level with few undos, a badge on UNDO says how many are left
+        private void ShowUndosLeft()
+        {
+            int? left = _session.UndosLeft;
+            if (!left.HasValue)
+            {
+                if (_undoCount != null) _undoCount.transform.parent.gameObject.SetActive(false);
+                return;
+            }
+            if (_undoCount == null)
+            {
+                RectTransform badge = CozySkin.NewRect("UndoCount", _undoButton.transform);
+                badge.anchorMin = badge.anchorMax = new Vector2(1f, 1f);
+                badge.pivot = new Vector2(1f, 1f);
+                badge.sizeDelta = new Vector2(46f, 36f);
+                badge.anchoredPosition = new Vector2(-3f, -3f);
+                var disc = badge.gameObject.AddComponent<Image>();
+                disc.sprite = CozySkin.Panel;
+                disc.type = Image.Type.Sliced;
+                disc.raycastTarget = false;
+                _undoCount = AddText(badge, "Text", string.Empty, 22, FontStyle.Bold, Ink, Vector2.zero, Vector2.one);
+            }
+            _undoCount.transform.parent.gameObject.SetActive(true);
+            _undoCount.text = CountText(left.Value);
+            _undoCount.color = left.Value > 0 ? Ink : Pale;
+            _undoCount.transform.parent.GetComponent<Image>().color = left.Value > 0 ? CozySkin.KraftLight : Terracotta;
+        }
+
+        /// <summary>How many undos the UNDO badge shows, or null when it is hidden.</summary>
+        public string UndoBadge => _undoCount != null && _undoCount.transform.parent.gameObject.activeSelf ? _undoCount.text : null;
+
         /// <summary>A count badge's text: how many of a piece are left.</summary>
         public static string CountText(int remaining) { return "\u00D7" + remaining; }
 
@@ -886,7 +919,8 @@ namespace CargoFlow.Gameplay
                     _straightLabel.color = selected ? Ink : Pale;
                     ShowTool(PlanTool.Straight, selected);
                 }
-                _undoButton.interactable = _session.Plan.CanUndo;
+                _undoButton.interactable = _session.Plan.CanUndo && _session.UndosLeft != 0;
+                ShowUndosLeft();
                 _runGlow.On = _session.Plan.CanUndo; // something is built: invite a run
                 SetStatus(_session.Message);
                 _resultPanel.gameObject.SetActive(false);

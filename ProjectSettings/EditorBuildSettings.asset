@@ -33,6 +33,33 @@ EditorBuildSettings:
     path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel08_RushHour.unity
     guid: 0b5479b2a3a6db941b75221c9fd35793
   - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel09_LongHaul.unity
+    guid: 153d028c61901d44eaa7a2f2807d6ca1
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel10_SplitShift.unity
+    guid: cd8cd8ecf93c41a4384e0450187fa1f7
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel11_TwoLines.unity
+    guid: e4e35f9822afd8a4f82a8f53856ef3ce
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel12_TopShelf.unity
+    guid: 4b9a9c76ad4cb2f4c8928918c05a772a
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel13_ThreeOfAKind.unity
+    guid: 03e961bf626b59a478492d34f35ba6cb
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel14_CratesInTheWay.unity
+    guid: f74b96ab6ea20a247bccf318a065302d
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel15_Stockroom.unity
+    guid: 4ef020bf12ae37e488382026233e6fcf
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel16_RushOrder.unity
+    guid: 68e5e0760f21e56408d6073e10e7f170
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel17_NightShift.unity
+    guid: fa34e5c984b2a26428a0ca26ca6b5165
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:

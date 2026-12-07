@@ -201,15 +201,28 @@ namespace CargoFlow.Tests
             PlanHud hud = PlanHud.Create(session, run, sortItOut.Title, "S", true);
             _made.Add(hud.gameObject);
 
+            // Level 7 teaches sorting with the hand on the board (its lesson), not with the card
             TutorialOverlay overlay = TutorialOverlay.Attach(session, run, hud, null, 0f, sortItOut);
             Assert.IsNotNull(overlay);
             _made.Add(overlay.gameObject);
-            Assert.AreEqual("SortingCard", overlay.Card.name);
-            StringAssert.Contains("TYPE A", overlay.Card.Find("Body").GetComponent<Text>().text, "it names the buttons to press");
-            overlay.Card.Find("GotItButton").GetComponent<Button>().onClick.Invoke();
-            Assert.IsTrue(TutorialProgress.SortingSeen);
             Assert.IsNull(overlay.Card);
+            Assert.IsNotNull(overlay.Lesson);
+            Assert.AreEqual("B", overlay.Lesson.Hint.SortType);
+            overlay.Skip();
+            Assert.IsTrue(TutorialProgress.SortingSeen, "skipping the lesson counts as taught");
             Assert.IsNull(TutorialOverlay.Attach(session, run, hud, null, 0f, Level08_RushHour.Definition()), "once is enough");
+
+            // a sorting level without a lesson still gets the card
+            TutorialProgress.SortingSeen = false;
+            var rushSession = new PlanSession(Level08_RushHour.Definition().CreatePlan());
+            TutorialOverlay card = TutorialOverlay.Attach(rushSession, run, hud, null, 0f, Level08_RushHour.Definition());
+            Assert.IsNotNull(card);
+            _made.Add(card.gameObject);
+            Assert.AreEqual("SortingCard", card.Card.name);
+            StringAssert.Contains("TYPE A", card.Card.Find("Body").GetComponent<Text>().text, "it names the buttons to press");
+            card.Card.Find("GotItButton").GetComponent<Button>().onClick.Invoke();
+            Assert.IsTrue(TutorialProgress.SortingSeen);
+            Assert.IsNull(card.Card);
 
             TutorialProgress.ResetAll();
             Assert.IsFalse(TutorialProgress.SortingSeen, "Settings can bring it back");

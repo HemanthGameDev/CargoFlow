@@ -23,6 +23,8 @@ namespace CargoFlow.Simulation.Planning
         /// <summary>On a level that checks connections: one of the piece's ports, or a neighbour's, would not join.</summary>
         BadConnection = 9,
         /// <summary>The piece is not a diverter that sorts packages, or the level has no such package type.</summary>
-        NotSortable = 10
+        NotSortable = 10,
+        /// <summary>The level allows only a few undos and they are used up for this plan.</summary>
+        NoUndosLeft = 11
     }
 }
