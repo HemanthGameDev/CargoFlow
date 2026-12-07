@@ -1,0 +1,19 @@
+{
+    "name": "CargoFlow.LevelBuilder.Editor",
+    "rootNamespace": "CargoFlow.EditorTools",
+    "references": [
+        "CargoFlow.Simulation",
+        "CargoFlow.Gameplay"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

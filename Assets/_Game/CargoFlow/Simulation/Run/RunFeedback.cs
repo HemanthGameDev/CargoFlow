@@ -13,6 +13,8 @@ namespace CargoFlow.Simulation.Run
                 case OutcomeKind.RouteError: return "ROUTE ERROR";
                 case OutcomeKind.WrongDock: return "WRONG DOCK";
                 case OutcomeKind.DockFull: return "DOCK FULL";
+                case OutcomeKind.Deadlock: return "TRAFFIC JAM";
+                case OutcomeKind.Cycle: return "ENDLESS LOOP";
                 default: return "RUNNING";
             }
         }
@@ -36,12 +38,25 @@ namespace CargoFlow.Simulation.Run
             switch (result.Outcome)
             {
                 case OutcomeKind.RouteError:
+                {
+                    BeltCell sorter = result.Target.HasValue ? null : layout.GetBelt(cell);
+                    if (sorter != null && sorter.Sorts)
+                    {
+                        string type = FindParcel(result.State, id).PackageTypeId;
+                        return "The Diverter at " + cell + " has no rule for " + (type == null ? id + ", which has no package type"
+                            : "type " + type + " packages, so " + id) + " cannot leave it. Give every type a way out.";
+                    }
                     return DescribeRouteError(layout, id, cell, result.Target);
+                }
 
                 case OutcomeKind.WrongDock:
                 {
                     DockConfig dock = layout.GetDock(result.Target.Value);
                     ParcelState parcel = FindParcel(result.State, id);
+                    if (result.Rejection == DockRejection.WrongPackageType)
+                        return id + (parcel.PackageTypeId == null ? " has no package type" : " is a type " + parcel.PackageTypeId + " package") +
+                               ", but dock " + dock.DestinationId + " at " + result.Target.Value + " takes only " +
+                               string.Join(", ", dock.AcceptedTypes) + ".";
                     return id + " is bound for " + parcel.DestinationId + " but its belt leads to dock " + dock.DestinationId +
                            " at " + result.Target.Value + ". Re-route it to its own dock.";
                 }
@@ -49,9 +64,21 @@ namespace CargoFlow.Simulation.Run
                 case OutcomeKind.DockFull:
                 {
                     DockConfig dock = layout.GetDock(result.Target.Value);
-                    return "Dock " + dock.DestinationId + " at " + result.Target.Value + " already holds a parcel, so " + id +
-                           " cannot enter. Each dock accepts one parcel.";
+                    return "Dock " + dock.DestinationId + " at " + result.Target.Value +
+                           (dock.Capacity == 1 ? " already holds a parcel, so " : " is full, so ") + id +
+                           (dock.Capacity == 1 ? " cannot enter. Each dock accepts one parcel."
+                               : " cannot enter. It takes " + dock.Capacity + " parcels.");
                 }
+
+                case OutcomeKind.Deadlock:
+                    return result.Target.HasValue
+                        ? "Nothing can move any more: " + id + " at " + cell + " is waiting for " + result.Target.Value +
+                          ", which will never clear. Give the parcels routes that do not block each other."
+                        : "Nothing can move any more: " + id + " at " + cell + " is stuck. Give the parcels routes that do not block each other.";
+
+                case OutcomeKind.Cycle:
+                    return "The parcels are going round in circles: the board is back exactly as it was earlier, so " + id +
+                           " would never arrive. Give the loop a way out towards the dock.";
 
                 default:
                     return string.Empty;
@@ -75,7 +102,9 @@ namespace CargoFlow.Simulation.Run
 
             BeltCell belt = layout.GetBelt(target);
             if (belt != null)
-                return "The belt at " + target + " accepts parcels only from its " + belt.Entry + " side, but " + id +
+                return "The belt at " + target + " accepts parcels only from its " + (belt.Kind == PieceKind.Merger
+                           ? BeltCell.FirstInput(belt.Exit) + " and " + BeltCell.SecondInput(belt.Exit) + " sides, but " + id
+                           : belt.Entry + " side, but " + id) +
                        " arrives from the " + arrivingFrom + " after " + cell + ".";
 
             if (layout.GetSource(target) != null)

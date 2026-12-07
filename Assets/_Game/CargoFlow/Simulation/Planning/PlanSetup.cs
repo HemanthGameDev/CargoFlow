@@ -21,6 +21,12 @@ namespace CargoFlow.Simulation.Planning
         public int Height { get; }
         public int StraightCount { get; }
         public int CornerCount { get; }
+        public int TJunctionCount { get; }
+        public int CrossJunctionCount { get; }
+        public int DiverterCount { get; }
+        public int MergerCount { get; }
+        /// <summary>The level refuses a piece whose ports cannot join what surrounds it. See <see cref="PortRules"/>.</summary>
+        public bool ChecksConnections { get; }
 
         // Read-only wrappers: the backing arrays stay private and cannot be recovered by casting.
         private readonly ReadOnlyCollection<SourceConfig> _sourcesView;
@@ -31,13 +37,26 @@ namespace CargoFlow.Simulation.Planning
         public IReadOnlyList<DockConfig> Docks => _docksView;
         public IReadOnlyList<BeltCell> FixedBelts => _fixedBeltsView;
 
+        /// <summary>
+        /// The package types the level's parcels have, in the order the player is shown them; empty for a level whose
+        /// parcels have none. A diverter placed on a level with package types sorts them (see BuildPlan.TrySetSort).
+        /// </summary>
+        public IReadOnlyList<string> PackageTypes { get; }
+
         public PlanSetup(int width, int height,
             IEnumerable<SourceConfig> sources, IEnumerable<DockConfig> docks, IEnumerable<BeltCell> fixedBelts,
             IEnumerable<GridPos> blockedCells, IEnumerable<GridPos> buildableCells,
-            int straightCount, int cornerCount)
+            int straightCount, int cornerCount, bool checkConnections = false, int tJunctionCount = 0,
+            int crossJunctionCount = 0, int diverterCount = 0, int mergerCount = 0, IEnumerable<string> packageTypes = null)
         {
             if (straightCount < 0) throw new ArgumentOutOfRangeException(nameof(straightCount), "Inventory cannot be negative.");
             if (cornerCount < 0) throw new ArgumentOutOfRangeException(nameof(cornerCount), "Inventory cannot be negative.");
+
+            if (tJunctionCount < 0) throw new ArgumentOutOfRangeException(nameof(tJunctionCount), "Inventory cannot be negative.");
+            if (crossJunctionCount < 0)
+                throw new ArgumentOutOfRangeException(nameof(crossJunctionCount), "Inventory cannot be negative.");
+            if (diverterCount < 0) throw new ArgumentOutOfRangeException(nameof(diverterCount), "Inventory cannot be negative.");
+            if (mergerCount < 0) throw new ArgumentOutOfRangeException(nameof(mergerCount), "Inventory cannot be negative.");
 
             _sources = Copy(sources);
             _docks = Copy(docks);
@@ -52,6 +71,25 @@ namespace CargoFlow.Simulation.Planning
             Height = height;
             StraightCount = straightCount;
             CornerCount = cornerCount;
+            TJunctionCount = tJunctionCount;
+            CrossJunctionCount = crossJunctionCount;
+            DiverterCount = diverterCount;
+            MergerCount = mergerCount;
+            ChecksConnections = checkConnections;
+
+            var types = new List<string>();
+            if (packageTypes != null)
+            {
+                foreach (string type in packageTypes)
+                {
+                    if (string.IsNullOrEmpty(type) || type.Trim().Length == 0)
+                        throw new ArgumentException("A package type ID is required.", nameof(packageTypes));
+                    if (types.Contains(type))
+                        throw new ArgumentException("Package type " + type + " is listed twice.", nameof(packageTypes));
+                    types.Add(type);
+                }
+            }
+            PackageTypes = types.AsReadOnly();
 
             _blocked = ToCellSet(blockedCells, nameof(blockedCells));
             _buildable = ToCellSet(buildableCells, nameof(buildableCells));
@@ -74,6 +112,13 @@ namespace CargoFlow.Simulation.Planning
         public bool IsBlocked(GridPos p) { return _blocked.Contains(p) || HasFixedObject(p); }
 
         public bool IsBuildable(GridPos p) { return _buildable.Contains(p); }
+
+        /// <summary>The level's own belt on the cell, or null.</summary>
+        public BeltCell GetFixedBelt(GridPos p) { return _fixedLayout.GetBelt(p); }
+
+        public SourceConfig GetSource(GridPos p) { return _fixedLayout.GetSource(p); }
+
+        public DockConfig GetDock(GridPos p) { return _fixedLayout.GetDock(p); }
 
         private bool HasFixedObject(GridPos p)
         {

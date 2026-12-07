@@ -19,6 +19,10 @@ namespace CargoFlow.Simulation.Planning
         /// <summary>There is no player-placed piece on the cell.</summary>
         NoPiece = 7,
         /// <summary>The undo history is empty.</summary>
-        NothingToUndo = 8
+        NothingToUndo = 8,
+        /// <summary>On a level that checks connections: one of the piece's ports, or a neighbour's, would not join.</summary>
+        BadConnection = 9,
+        /// <summary>The piece is not a diverter that sorts packages, or the level has no such package type.</summary>
+        NotSortable = 10
     }
 }

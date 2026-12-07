@@ -3,7 +3,13 @@
     "rootNamespace": "CargoFlow.Gameplay",
     "references": [
         "CargoFlow.Simulation",
+        "CargoFlow.Visuals",
+        "Unity.Cinemachine",
         "Unity.InputSystem",
+        "Unity.Mathematics",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.Splines",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

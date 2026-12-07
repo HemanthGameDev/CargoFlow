@@ -16,12 +16,20 @@ namespace CargoFlow.Simulation.Planning
         private readonly Stack<IPlanCommand> _history = new Stack<IPlanCommand>();
         private int _straightRemaining;
         private int _cornerRemaining;
+        private int _junctionRemaining;
+        private int _crossRemaining;
+        private int _diverterRemaining;
+        private int _mergerRemaining;
 
         public BuildPlan(PlanSetup setup)
         {
             _setup = setup ?? throw new ArgumentNullException(nameof(setup));
             _straightRemaining = setup.StraightCount;
             _cornerRemaining = setup.CornerCount;
+            _junctionRemaining = setup.TJunctionCount;
+            _crossRemaining = setup.CrossJunctionCount;
+            _diverterRemaining = setup.DiverterCount;
+            _mergerRemaining = setup.MergerCount;
         }
 
         public PlanSetup Setup => _setup;
@@ -35,6 +43,10 @@ namespace CargoFlow.Simulation.Planning
             {
                 case PieceKind.Straight: return _straightRemaining;
                 case PieceKind.Corner: return _cornerRemaining;
+                case PieceKind.TJunction: return _junctionRemaining;
+                case PieceKind.CrossJunction: return _crossRemaining;
+                case PieceKind.Diverter: return _diverterRemaining;
+                case PieceKind.Merger: return _mergerRemaining;
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }
@@ -46,7 +58,15 @@ namespace CargoFlow.Simulation.Planning
             return _placed.TryGetValue(position, out piece) ? piece : null;
         }
 
-        public PlanResult TryPlace(GridPos position, PieceKind kind, Side entry, Side exit)
+        /// <summary>The belt on the cell, whether the level's own or the player's, or null.</summary>
+        public BeltCell GetBelt(GridPos position)
+        {
+            PlacedPiece piece = GetPiece(position);
+            return piece != null ? piece.ToBeltCell(position) : _setup.GetFixedBelt(position);
+        }
+
+        /// <summary>What <see cref="TryPlace"/> would answer, without changing anything.</summary>
+        public PlanResult CheckPlace(GridPos position, PieceKind kind, Side entry, Side exit)
         {
             if (!_setup.InBounds(position)) return PlanResult.OutOfBounds;
             if (_setup.IsBlocked(position)) return PlanResult.Blocked;
@@ -54,9 +74,44 @@ namespace CargoFlow.Simulation.Planning
             if (_placed.ContainsKey(position)) return PlanResult.Occupied;
             if (!PlacedPiece.IsValid(kind, entry, exit)) return PlanResult.InvalidOrientation;
             if (GetRemaining(kind) <= 0) return PlanResult.NoInventory;
+            if (_setup.ChecksConnections && !PortRules.Joins(this, position, kind, entry, exit)) return PlanResult.BadConnection;
+            return PlanResult.Ok;
+        }
 
-            Put(position, new PlacedPiece(kind, entry, exit));
+        public PlanResult TryPlace(GridPos position, PieceKind kind, Side entry, Side exit)
+        {
+            PlanResult check = CheckPlace(position, kind, entry, exit);
+            if (check != PlanResult.Ok) return check;
+
+            Put(position, new PlacedPiece(kind, entry, exit, NewRule(kind)));
             _history.Push(new PlaceCommand(position));
+            return PlanResult.Ok;
+        }
+
+        // A diverter placed on a level with package types starts by sending every type LEFT: one clear, visible state the
+        // player then changes. Every other piece, and a diverter on a level without types, has no rule.
+        private SortRule NewRule(PieceKind kind)
+        {
+            return kind == PieceKind.Diverter && _setup.PackageTypes.Count > 0
+                ? SortRule.AllTo(_setup.PackageTypes, SortTurn.Left)
+                : null;
+        }
+
+        /// <summary>
+        /// Sends one package type out of the given side of the placed sorting diverter. Undone like a rotation. Sending a
+        /// type the way it already goes is Ok and changes nothing, so it adds nothing to the history.
+        /// </summary>
+        public PlanResult TrySetSort(GridPos position, string packageTypeId, SortTurn turn)
+        {
+            if (!_setup.InBounds(position)) return PlanResult.OutOfBounds;
+            PlacedPiece before = GetPiece(position);
+            if (before == null) return PlanResult.NoPiece;
+            if (before.Sort == null || !before.Sort.Covers(packageTypeId)) return PlanResult.NotSortable;
+            if (turn != SortTurn.Left && turn != SortTurn.Right) return PlanResult.InvalidOrientation;
+            if (before.Sort.TurnFor(packageTypeId) == turn) return PlanResult.Ok;
+
+            _placed[position] = before.WithSort(before.Sort.With(packageTypeId, turn));
+            _history.Push(new RotateCommand(position, before));
             return PlanResult.Ok;
         }
 
@@ -67,7 +122,27 @@ namespace CargoFlow.Simulation.Planning
             PlacedPiece before = GetPiece(position);
             if (before == null) return PlanResult.NoPiece;
 
-            _placed[position] = before.RotatedClockwise();
+            PlacedPiece after = before.RotatedClockwise();
+            if (_setup.ChecksConnections && !PortRules.Joins(this, position, after.Kind, after.Entry, after.Exit))
+                return PlanResult.BadConnection;
+
+            _placed[position] = after;
+            _history.Push(new RotateCommand(position, before));
+            return PlanResult.Ok;
+        }
+
+        /// <summary>
+        /// Turns the placed piece to the given sides; its kind and the inventory stay as they are. Undone like a rotation.
+        /// </summary>
+        public PlanResult TryReorient(GridPos position, Side entry, Side exit)
+        {
+            if (!_setup.InBounds(position)) return PlanResult.OutOfBounds;
+            PlacedPiece before = GetPiece(position);
+            if (before == null) return PlanResult.NoPiece;
+            if (!PlacedPiece.IsValid(before.Kind, entry, exit)) return PlanResult.InvalidOrientation;
+            if (_setup.ChecksConnections && !PortRules.Joins(this, position, before.Kind, entry, exit)) return PlanResult.BadConnection;
+
+            _placed[position] = before.Turned(entry, exit);
             _history.Push(new RotateCommand(position, before));
             return PlanResult.Ok;
         }
@@ -99,6 +174,10 @@ namespace CargoFlow.Simulation.Planning
             _history.Clear();
             _straightRemaining = _setup.StraightCount;
             _cornerRemaining = _setup.CornerCount;
+            _junctionRemaining = _setup.TJunctionCount;
+            _crossRemaining = _setup.CrossJunctionCount;
+            _diverterRemaining = _setup.DiverterCount;
+            _mergerRemaining = _setup.MergerCount;
         }
 
         /// <summary>
@@ -118,15 +197,28 @@ namespace CargoFlow.Simulation.Planning
         private void Put(GridPos position, PlacedPiece piece)
         {
             _placed[position] = piece;
-            if (piece.Kind == PieceKind.Straight) _straightRemaining--; else _cornerRemaining--;
+            Count(piece.Kind, -1);
         }
 
         private PlacedPiece Take(GridPos position)
         {
             PlacedPiece piece = _placed[position];
             _placed.Remove(position);
-            if (piece.Kind == PieceKind.Straight) _straightRemaining++; else _cornerRemaining++;
+            Count(piece.Kind, 1);
             return piece;
+        }
+
+        private void Count(PieceKind kind, int change)
+        {
+            switch (kind)
+            {
+                case PieceKind.Straight: _straightRemaining += change; break;
+                case PieceKind.Corner: _cornerRemaining += change; break;
+                case PieceKind.CrossJunction: _crossRemaining += change; break;
+                case PieceKind.Diverter: _diverterRemaining += change; break;
+                case PieceKind.Merger: _mergerRemaining += change; break;
+                default: _junctionRemaining += change; break;
+            }
         }
 
         // ---- commands ----

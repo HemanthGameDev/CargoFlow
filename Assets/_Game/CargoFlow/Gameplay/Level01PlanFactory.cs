@@ -32,6 +32,13 @@ namespace CargoFlow.Gameplay
             return new BuildPlan(CreateSetup());
         }
 
+        public static LevelDefinition Definition()
+        {
+            return new LevelDefinition("Level01_FirstDelivery", LevelTitle,
+                "Lay belts from the machine to the depot.",
+                ParcelId, DestinationId, CreateSetup, CreateStartState, false);
+        }
+
         /// <summary>The parcel's starting state on a layout produced by the plan, for running the simulation.</summary>
         public static BoardState CreateStartState(BoardLayout layout)
         {

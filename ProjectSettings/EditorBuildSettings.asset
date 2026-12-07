@@ -6,8 +6,24 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/CargoFlowHome.unity
+    guid: f7a5e67fd28af234b897744aa10c94c8
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Dev/CargoFlowPrototype_LifecycleTest.unity
+    guid: 3c8ba208ea1feb346ae7dc45ed5e8cd7
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Dev/CargoFlowCornerLevel.unity
+    guid: bf54ac883beacf04a96907135da21602
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Dev/CargoFlowTJunctionLevel.unity
+    guid: 4113c91f36362dc4d900082052f1bf82
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Dev/CargoFlowCrossJunctionLevel.unity
+    guid: d1ad586fac313c64fbe5970be46fcda7
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0
