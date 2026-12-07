@@ -69,6 +69,10 @@ If a required document is missing, tell the owner which one. Do not fabricate it
 - Never discard user changes; inspect and preserve local changes before editing a file.
 - Never commit secrets, keystores or credentials. Avoid broad search-and-replace and bulk edits.
 
+
+## Latest checkpoint — 2026-12-07
+
+Phase 1 Git checkpoint is complete: branch `production/checkpoint-2026-12`, commit `5c986ab380374461c40cf5ad31d1ceadd5beca4c`, pushed to configured `origin` with upstream tracking. The 114-file manifest and verification limits are recorded in `Documentation/Production/SESSION_HANDOFF_ARCHIVE/2026-12-07_PHASE1_CHECKPOINT.md`. The latest handoff is `Documentation/Production/SESSION_HANDOFF_LATEST.md`. Android application ID is still pending owner approval; Play Console/IAP, device, WebGL and newest regression checks remain pending. Next action is owner play-through feedback for Levels 1–25 and hands-on review of the coin popup and 3D shop previews. Do not begin Phase 2 without an owner request.
 ## Final response
 
 Use the completion format in `AGENTS.md` §13. Clearly separate implemented work from proposed follow-ups. Never say a

@@ -6,6 +6,16 @@ receiver confetti, 3D shop previews, AdMob production IDs (two rewarded units) �
 **Roadmap (approved 2026-12-07):** `D:\CargoFlow_Reports\PRODUCTION_PLAN\00–15` — milestones and gates in doc 14.
 Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (no v004 exists).
 
+## Phase 1 — Safe Git checkpoint and push (2026-12-07)
+
+- Branch `production/checkpoint-2026-12`; commit `5c986ab380374461c40cf5ad31d1ceadd5beca4c` (`Checkpoint: gameplay fixes, monetization and visual polish`). Existing branch preserved; no history rewritten.
+- Push succeeded to the configured `origin`; upstream tracking is set. 106 Git LFS objects (8.2 MB) uploaded.
+- 114 files included across gameplay/planning fixes, levels 18–25, edited levels 5–17 scenes, tests, monetization, Unity assets and metadata, package/Android configuration, and this handoff. Full list archived at `Documentation/Production/SESSION_HANDOFF_ARCHIVE/2026-12-07_PHASE1_CHECKPOINT.md`.
+- Previous tests recorded: 50 EditMode classes / 898 tests for chapter/economy/shop; earlier M1 46 classes / 850 tests and Level 07 Play Mode. Current latest-session compilation recorded 0 errors; regression field was a placeholder, so the newest LevelPlayability/Monetization suites are pending. No Android/WebGL/device test claimed.
+- Production AdMob identifiers are public IDs; plugin settings asset rests on Google's test App ID. Android application ID remains template pending owner approval. `remove_ads` Play Console product and AdMob Play listing are not set up.
+- Known visuals: floor slab seams, fallback arrow glyphs, mobile bloom omitted, Editor Gizmo icon in captures, audio quality unverified. Owner should play Levels 1–25, particularly 11/12, and inspect coin popup and shop previews.
+- Exact next tasks: owner play-through and notes; run new EditMode suites in the existing Editor; resolve approved visual/playability feedback; confirm application ID; then follow milestone gates for Play Console/IAP, Android/device and WebGL checks. Do not start Phase 2 until the owner asks.
+- See the archive for the complete 114-path file list and Phase 1 evidence.
 ## How to start a new session
 
 Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
@@ -17,7 +27,7 @@ Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
 > Then ask for my play-through notes (Levels 1–25, the coin popup, the shop's 3D parcels) and tune. Google Play Console
 > is not set up: do not claim billing or store verification. Update the handoffs at the end.
 
-## Polish + AdMob production IDs (2026-12-07, latest; uncommitted)
+## Polish + AdMob production IDs (2026-12-07; checkpointed and pushed)
 
 Owner request (one message): Levels 12 and 11 unbeatable; use the CF_Merger_v001 asset for the merger; tutorial text
 too big/complicated; the tutorial says RUN although the flow is not finished — only invite RUN when the route really
