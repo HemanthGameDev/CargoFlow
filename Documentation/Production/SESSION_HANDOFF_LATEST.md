@@ -1,17 +1,38 @@
 # CargoFlow — Latest Session Handoff (read this first in a new session)
 
-**Last updated:** 2026-12-06 (Opus 5.5; latest task: **Delight pass** — plan `CARGOFLOW_DELIGHT_PASS_PLAN_V1.md`, all phases done, uncommitted)
+**Last updated:** 2026-12-07 (Opus 5.5; latest task: **Production plan approved + M0 safety checkpoint**)
 **Project:** `D:\CargoFlow` · Unity 6000.3.9f1 · URP 17.3.0 · Android-first, landscape-only, Web later
-**Planning bundle:** `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003 (1).zip` (also v001/v002). Its `12_OPUS55_MASTER_START_PROMPT_FINAL.md`
-asked for a read-only Phase 0; the owner then said "proceed" and asked for concrete changes, so this session implemented them.
+**Roadmap (approved 2026-12-07):** `D:\CargoFlow_Reports\PRODUCTION_PLAN\00–15` — milestones and gates in doc 14.
+Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (no v004 exists).
 
 ## How to start a new session
 
 Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
 
-> Read `AGENTS.md`, `CLAUDE.md`, then `Documentation/Production/SESSION_HANDOFF_LATEST.md`. Verify the "Current state" section
-> against the project (git status, open Editor via `unity status`), then continue with "Next steps" item 1 unless I say otherwise.
-> Keep this handoff file updated at the end of every task.
+> Read `AGENTS.md`, `CLAUDE.md`, then `Documentation/Production/SESSION_HANDOFF_LATEST.md` and
+> `D:\CargoFlow_Reports\PRODUCTION_PLAN\14_MILESTONE_BACKLOG_AND_APPROVAL_GATES.md`. Verify git status and `unity status`,
+> then start milestone **M1 (delivery ledger + score + mistakes)** unless I say otherwise. Update the handoffs at the end.
+
+## M0 — Safety checkpoint (2026-12-07)
+
+- Owner approved A1 (plan), A2 (local checkpoint, **no push**), A4 (landscape), A5 (instructions). A3 (application id)
+  **pending**: owner's candidate `com.hemanthgamedev.cargoflow` is recorded only; Player Settings still hold the
+  template id. No Play Console app, no upload.
+- Branch **`production/checkpoint-2026-12`**, commit **`d291a5e`** "Checkpoint: all CargoFlow work since deterministic
+  Run Mode" (616 files; 116 LFS files; `git lfs fsck` OK). `main` still at `830aff2`. **Not pushed.**
+  Offline backup: `D:\CargoFlow_Reports\backups\2026-12-07_git_checkpoint\` (git bundle of both branches + LFS objects).
+  Included file list: `D:\CargoFlow_Reports\PRODUCTION_PLAN\CHECKPOINT_2026-12_FILE_LIST.txt`.
+- Pre-commit review: no secrets/keystores found (only empty Unity default fields); excluded only `.gitignore` items
+  (Library, Temp, Logs, UserSettings, obj, .vs, *.csproj, *.sln). Noted: `organizationId`/`cloudProjectId` in
+  ProjectSettings (Unity Cloud link, identifying but not secret); `SENTIS_ANALYTICS_ENABLED` define from
+  `com.unity.ai.inference` (privacy review at G6); Kenney kit FBX in `Art/ThirdParty/` have no licence file beside them
+  (CC0; licences are in `D:\Assets_Archive\CargoFlow\Licences\`) — copy them in during the next asset task.
+- After the commit (uncommitted, on the checkpoint branch): `AGENTS.md` and `CLAUDE.md` rewritten (A5);
+  `ProjectSettings.asset` `allowedAutorotateToPortrait`/`PortraitUpsideDown` = 0 (landscape left/right only, A4).
+  Editor was closed while editing; open the Editor once to let it load the setting (expect no other change).
+- UI canvases already scale by height in landscape (`matchWidthOrHeight = 1`), so no stretching; full aspect-ratio
+  checks are part of M3/M5.
+- Physical Android devices: none named yet — matrix in `PRODUCTION_PLAN\15_TEST_DEVICE_MATRIX.md`, all PENDING.
 
 ## Working rules learned (keep)
 
@@ -207,7 +228,9 @@ the industry on the right; PLAY then shows the levels; mobile) and a theme with 
 
 0. **Owner: play the delight pass by hand and listen.** Music and SFX were never heard by the agent. Play Levels 01–08 from
    the title (gear → settings, gear in a level → pause), judge the drop-in, the intro camera ride and the loading shutter
-   on a phone-sized Game view. Then commit (nothing from this pass is committed).
+   on a phone-sized Game view. (Committed locally in checkpoint `d291a5e`, 2026-12-07.)
+   **Superseded ordering:** from 2026-12-07 follow the milestones in `PRODUCTION_PLAN\14` (M1 ledger/score next);
+   the items below remain as background.
 
 1. **Owner check of the new menu on a phone** (title → level select → level → house button back). Tune camera poses in
    `MenuDiorama` and the chapter name if wanted. Then the hands-on feel pass:
