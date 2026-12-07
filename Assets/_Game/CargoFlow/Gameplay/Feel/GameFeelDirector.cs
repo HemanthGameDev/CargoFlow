@@ -39,6 +39,7 @@ namespace CargoFlow.Gameplay.Feel
         private PlayMode _mode = PlayMode.Plan;
         private bool _resultShown;
         private int _failedRuns;
+        private float _planSeconds;
         private readonly HashSet<GridPos> _travelled = new HashSet<GridPos>();
         private readonly HashSet<string> _arrived = new HashSet<string>();
         private readonly HashSet<string> _waiting = new HashSet<string>();
@@ -48,7 +49,15 @@ namespace CargoFlow.Gameplay.Feel
         private RectTransform _card;
         private Image[] _stars;
         private Text[] _starLabels;
-        private Text _cardTitle, _best;
+        private Text _cardTitle, _best, _scoreText, _mistakesText;
+        private LedgerStrip _ledger;
+
+        /// <summary>Runs of this level that failed since it was opened: the attempt's mistakes.</summary>
+        public int FailedRuns => _failedRuns;
+        /// <summary>Seconds spent planning since the level was opened (focused app, Plan mode only).</summary>
+        public float PlanSeconds => _planSeconds;
+        /// <summary>The score of the last win shown, or null before one.</summary>
+        public ScoreBreakdown? LastScore { get; private set; }
         private Image _soundIcon;
         private Text _soundLabel;
 
@@ -278,11 +287,17 @@ namespace CargoFlow.Gameplay.Feel
             string levelId = _run.Level != null ? _run.Level.Id : null;
             int before = levelId != null ? RatingStore.Best(levelId) : 0;
             bool newBest = levelId != null && RatingStore.Record(levelId, rating.Stars) && before > 0;
+            DeliveryLedger ledger = _run.Session.Ledger;
+            ScoreBreakdown score = ScoreRules.Score(ledger, _failedRuns, RunRating.UnplacedPieces(_session.Plan));
+            LastScore = score;
+            int bestScoreBefore = levelId != null ? ScoreStore.BestScore(levelId) : 0;
+            bool newBestScore = levelId != null && ScoreStore.Record(levelId, score.Total, _failedRuns, _planSeconds) && bestScoreBefore > 0;
+            newBest |= newBestScore;
 
             _audio.Play(Sfx.Win, 0.9f, 1f, 0f);
             _camera.PushIn(2.2f, 1.4f);
             if (!FeelSettings.ReducedMotion) _particles.ConfettiOver(BoardBounds());
-            ShowCard(rating, newBest);
+            ShowCard(rating, newBest, score, ledger);
         }
 
         private void Regret()
@@ -344,11 +359,11 @@ namespace CargoFlow.Gameplay.Feel
 
             // sun rays turning slowly behind the stars
             _rays = CozySkin.AddImage(_card, "Rays", CozySkin.Rays, new Color(Gold.r, Gold.g, Gold.b, 0.55f),
-                new Vector2(0.5f, 0.56f), new Vector2(0.5f, 0.56f));
+                new Vector2(0.5f, 0.64f), new Vector2(0.5f, 0.64f));
             _rays.rectTransform.sizeDelta = new Vector2(520f, 520f);
 
             // the title on a ribbon across the card's top edge
-            Image ribbon = CozySkin.AddImage(_card, "Ribbon", CozySkin.Ribbon, CozySkin.Wood, new Vector2(0.1f, 0.82f), new Vector2(0.9f, 1.06f));
+            Image ribbon = CozySkin.AddImage(_card, "Ribbon", CozySkin.Ribbon, CozySkin.Wood, new Vector2(0.1f, 0.84f), new Vector2(0.9f, 1.06f));
             ribbon.type = Image.Type.Sliced;
             ribbon.preserveAspect = false;
             var ribbonShadow = ribbon.gameObject.AddComponent<Shadow>();
@@ -361,8 +376,8 @@ namespace CargoFlow.Gameplay.Feel
             {
                 float x0 = 0.05f + i * 0.31f;
                 RectTransform slot = NewRect("Star" + i, _card);
-                slot.anchorMin = new Vector2(x0 + 0.05f, 0.40f);
-                slot.anchorMax = new Vector2(x0 + 0.24f, 0.80f);
+                slot.anchorMin = new Vector2(x0 + 0.06f, 0.52f);
+                slot.anchorMax = new Vector2(x0 + 0.23f, 0.82f);
                 slot.offsetMin = slot.offsetMax = Vector2.zero;
                 var star = slot.gameObject.AddComponent<Image>();
                 star.sprite = FeelSprites.Star;
@@ -373,16 +388,23 @@ namespace CargoFlow.Gameplay.Feel
                 rim.effectDistance = new Vector2(0f, -4f);
                 _stars[i] = star;
                 _starLabels[i] = AddText(_card, "StarLabel" + i, RunRating.Label(i), 24, FontStyle.Bold, Teal,
-                    new Vector2(x0, 0.27f), new Vector2(x0 + 0.29f, 0.40f));
+                    new Vector2(x0, 0.43f), new Vector2(x0 + 0.29f, 0.52f));
             }
 
+            // the score and the attempt's mistakes, then one chip per parcel from the delivery ledger
+            _scoreText = AddText(_card, "Score", string.Empty, 36, FontStyle.Bold, DeepTeal, new Vector2(0.06f, 0.33f), new Vector2(0.58f, 0.43f));
+            _scoreText.alignment = TextAnchor.MiddleLeft;
+            _mistakesText = AddText(_card, "Mistakes", string.Empty, 28, FontStyle.Bold, Teal, new Vector2(0.58f, 0.33f), new Vector2(0.94f, 0.43f));
+            _mistakesText.alignment = TextAnchor.MiddleRight;
+            _ledger = LedgerStrip.Create(_card, "Ledger", new Vector2(0.06f, 0.205f), new Vector2(0.94f, 0.325f));
+
             // what to do next: the next level (or the map after the last one), and the map
-            _next = AddCardButton("NextButton", new Vector2(0.06f, 0.04f), new Vector2(0.72f, 0.25f), CozySkin.Go, CardCream, out _nextLabel);
+            _next = AddCardButton("NextButton", new Vector2(0.06f, 0.035f), new Vector2(0.72f, 0.19f), CozySkin.Go, CardCream, out _nextLabel);
             _next.onClick.AddListener(GoNext);
             _nextGlow = _next.gameObject.AddComponent<GlowPulse>();
             _nextGlow.Init(CardCream);
             Text unused;
-            Button levels = AddCardButton("LevelsButton", new Vector2(0.75f, 0.04f), new Vector2(0.94f, 0.25f), CozySkin.Wood, CardCream, out unused);
+            Button levels = AddCardButton("LevelsButton", new Vector2(0.75f, 0.035f), new Vector2(0.94f, 0.19f), CozySkin.Wood, CardCream, out unused);
             unused.text = string.Empty;
             Image map = CozySkin.AddImage(unused.rectTransform, "Icon", CozySkin.Home, CardCream, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
             map.rectTransform.sizeDelta = new Vector2(48f, 48f);
@@ -445,15 +467,15 @@ namespace CargoFlow.Gameplay.Feel
             else HomeMenu.ReturnToLevels();
         }
 
-        private void ShowCard(RunRating rating, bool newBest)
+        private void ShowCard(RunRating rating, bool newBest, ScoreBreakdown score, DeliveryLedger ledger)
         {
             if (_card == null) return;
             bool wide = PlanHud.IsWide(Screen.width, Screen.height);
             // centred across the board area the HUD leaves free, raised over the back wall so the finished route and the
             // delivered parcel stay in view under it
-            _card.sizeDelta = wide ? new Vector2(660f, 430f) : new Vector2(820f, 480f);
+            _card.sizeDelta = wide ? new Vector2(660f, 540f) : new Vector2(820f, 600f);
             _card.anchoredPosition = wide
-                ? new Vector2(-PlanHud.ColumnWidth * 0.5f, 232f)
+                ? new Vector2(-PlanHud.ColumnWidth * 0.5f, 200f)
                 : new Vector2(0f, (PlanHud.TrayHeight - PlanHud.CompactHeaderHeight) * 0.5f + 100f);
             _card.gameObject.SetActive(true);
             _best.gameObject.SetActive(false);
@@ -461,6 +483,13 @@ namespace CargoFlow.Gameplay.Feel
             LevelCatalogue.Entry next = NextLevel;
             _nextLabel.text = next != null ? "NEXT LEVEL" : "ALL LEVELS";
             _nextGlow.On = true;
+            _ledger.Show(ledger);
+            _mistakesText.text = score.MistakeCount == 0 ? "NO MISTAKES" : score.MistakeCount == 1 ? "1 MISTAKE" : score.MistakeCount + " MISTAKES";
+            _mistakesText.color = score.MistakeCount == 0 ? DeepTeal : CozySkin.Terracotta;
+            int total = score.Total;
+            _scoreText.text = ScoreLine(0);
+            FeelTweens.Run(_scoreText, 0.8f, t => _scoreText.text = ScoreLine(Mathf.RoundToInt(total * Ease.OutCubic(t))),
+                0.35f + 3 * 0.28f, () => _scoreText.text = ScoreLine(total));
             FeelTweens.PopIn(_card, 0.5f, 0.35f);
             FeelTweens.PopIn(_next.transform, 0.3f, 0.35f, 0.35f + 3 * 0.28f);
 
@@ -494,6 +523,12 @@ namespace CargoFlow.Gameplay.Feel
                     FeelTweens.PopIn(_bestSticker, 0.3f, 0.3f);
                 });
             }
+        }
+
+        /// <summary>The score as the card shows it, e.g. "SCORE 1,240".</summary>
+        public static string ScoreLine(int points)
+        {
+            return "SCORE " + points.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private void HideCard()
@@ -628,6 +663,7 @@ namespace CargoFlow.Gameplay.Feel
 
         private void Update()
         {
+            if (_mode == PlayMode.Plan && Application.isFocused) _planSeconds += Time.unscaledDeltaTime;
             if (_rays != null && _rays.isActiveAndEnabled && !FeelSettings.ReducedMotion)
                 _rays.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -Time.unscaledTime * 14f);
         }

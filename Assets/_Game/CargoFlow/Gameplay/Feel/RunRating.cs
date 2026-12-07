@@ -52,6 +52,14 @@ namespace CargoFlow.Gameplay.Feel
             return new RunRating(won, failedRunsBefore == 0, UnusedPieces(plan, travelled) == 0);
         }
 
+        /// <summary>Inventory pieces the plan left in the tray (not placed at all).</summary>
+        public static int UnplacedPieces(BuildPlan plan)
+        {
+            int left = 0;
+            foreach (PieceKind kind in (PieceKind[])System.Enum.GetValues(typeof(PieceKind))) left += plan.GetRemaining(kind);
+            return left;
+        }
+
         /// <summary>Player-placed pieces no parcel stood on.</summary>
         public static int UnusedPieces(BuildPlan plan, ICollection<GridPos> travelled)
         {
@@ -64,6 +72,46 @@ namespace CargoFlow.Gameplay.Feel
                     if (plan.GetPiece(cell) != null && !travelled.Contains(cell)) unused++;
                 }
             return unused;
+        }
+    }
+
+    /// <summary>
+    /// Per-level personal records kept on the device: best score, fewest mistakes in a win and fastest planning time of a
+    /// clean (mistake-free) win. Local only; moves into the versioned save in milestone M10.
+    /// </summary>
+    public static class ScoreStore
+    {
+        private const string ScorePrefix = "cf.score.", CleanTimePrefix = "cf.cleantime.";
+
+        public static int BestScore(string levelId)
+        {
+            try { return PlayerPrefs.GetInt(ScorePrefix + levelId, 0); }
+            catch { return 0; }
+        }
+
+        /// <summary>Planning seconds of the fastest clean win, or 0 if there is none yet.</summary>
+        public static float BestCleanSeconds(string levelId)
+        {
+            try { return PlayerPrefs.GetFloat(CleanTimePrefix + levelId, 0f); }
+            catch { return 0f; }
+        }
+
+        /// <summary>Keeps a won attempt's score and, for a clean win, its planning time if either is a record. True if the
+        /// score is a new best.</summary>
+        public static bool Record(string levelId, int score, int mistakes, float planSeconds)
+        {
+            if (string.IsNullOrEmpty(levelId)) return false;
+            bool best = score > BestScore(levelId);
+            try
+            {
+                if (best) PlayerPrefs.SetInt(ScorePrefix + levelId, score);
+                float clean = BestCleanSeconds(levelId);
+                if (mistakes == 0 && planSeconds > 0f && (clean <= 0f || planSeconds < clean))
+                    PlayerPrefs.SetFloat(CleanTimePrefix + levelId, planSeconds);
+                PlayerPrefs.Save();
+            }
+            catch { /* storage unavailable: the result still shows */ }
+            return best;
         }
     }
 

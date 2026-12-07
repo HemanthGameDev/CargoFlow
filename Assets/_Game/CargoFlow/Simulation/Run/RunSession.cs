@@ -121,6 +121,10 @@ namespace CargoFlow.Simulation.Run
         public TickResult LastResult { get; private set; }
         public int Ticks => CurrentState.Tick;
 
+        /// <summary>What has become of every parcel so far: after a Won or Failed run, the run's full record. Built on
+        /// demand from CurrentState and LastResult; it never changes the run.</summary>
+        public DeliveryLedger Ledger => DeliveryLedger.Of(CurrentState, LastResult);
+
         public StepReport Step()
         {
             switch (State)

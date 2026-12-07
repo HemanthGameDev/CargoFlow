@@ -1,6 +1,6 @@
 # CargoFlow — Latest Session Handoff (read this first in a new session)
 
-**Last updated:** 2026-12-07 (Opus 5.5; latest task: **Production plan approved + M0 safety checkpoint**)
+**Last updated:** 2026-12-07 (Opus 5.5; latest task: **M1 ledger/score verified in the Editor — awaiting owner review/commit**; M0 checkpoint done)
 **Project:** `D:\CargoFlow` · Unity 6000.3.9f1 · URP 17.3.0 · Android-first, landscape-only, Web later
 **Roadmap (approved 2026-12-07):** `D:\CargoFlow_Reports\PRODUCTION_PLAN\00–15` — milestones and gates in doc 14.
 Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (no v004 exists).
@@ -11,7 +11,47 @@ Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
 
 > Read `AGENTS.md`, `CLAUDE.md`, then `Documentation/Production/SESSION_HANDOFF_LATEST.md` and
 > `D:\CargoFlow_Reports\PRODUCTION_PLAN\14_MILESTONE_BACKLOG_AND_APPROVAL_GATES.md`. Verify git status and `unity status`,
-> then start milestone **M1 (delivery ledger + score + mistakes)** unless I say otherwise. Update the handoffs at the end.
+> The Unity Editor must be open. M1 is verified (see section M1); if I have approved it, commit M1 (scripts + 4 .meta
+> files + `ProjectSettings/EditorBuildSettings.asset`), then start **M2 (level data pipeline)** per doc 14.
+> Update the handoffs at the end.
+
+## M1 — Delivery ledger, score, mistakes (2026-12-07, verified in the Editor, not committed)
+
+- `Simulation/Run/DeliveryLedger.cs` (new): `LedgerResult` (Delivered, WrongDestination, WrongType, WrongSide, DockFull,
+  Lost, Jammed, Looping, NotDelivered, NotReleased), `LedgerEntry` (sequence, parcel, type, assigned/actual dock, tick,
+  result), `DeliveryLedger.Of(state, lastResult)` — derived only from run state, manifest order, never alters the run.
+- `RunSession.Ledger` property (only change to RunSession).
+- `Simulation/Run/ScoreRules.cs` (new): published rules (+100/delivery, +500 complete, +300 clean, +40 per unplaced
+  piece cap 5, −150 per failed run, optional challenge time bonus cap 300, floor 0); `ScoreBreakdown`.
+- `Gameplay/Feel/RunRating.cs`: `RunRating.UnplacedPieces(plan)`; new `ScoreStore` (PlayerPrefs `cf.score.<id>`,
+  `cf.cleantime.<id>`; moves to the versioned save in M10).
+- `Gameplay/Feel/GameFeelDirector.cs`: tracks `PlanSeconds` (Plan mode, focused app), `FailedRuns`, `LastScore`; win
+  card now 660×540 (wide) with SCORE count-up, MISTAKES line and ledger chips; NEW BEST also for a best score.
+  `ScoreLine(int)` formats "SCORE 1,240".
+- `Gameplay/UI/LedgerStrip.cs` (new): one chip per parcel (type letter on type colour; badge tick/cross/dot), collapses
+  to "DELIVERED n / m" above 10 parcels, shrinks to fit narrow panels. `CozySkin.Cross` icon added.
+- `Gameplay/PlanHud.cs`: result panel shows the ledger strip (`ResultLedger`), rebuilt only when the result changes;
+  result body anchors moved up to make room (wide 0.50–0.80, tall 0.48–0.80).
+- Tests: `Tests/EditMode/DeliveryLedgerTests.cs` (18 tests).
+- **Editor verification (2026-12-07, Editor open, PID 2176):** import created the 4 `.meta` files; compile 0 errors.
+  Full EditMode regression, one class at a time via the `unity` CLI: **46 classes, 850 tests, all passing**
+  (`DeliveryLedgerTests` 18/18, `CozyUiTests` 17/17, `GameFeelTests` 10/10, `ScannerTapAndHudTests` 16/16,
+  `SettingsPanelTests` 9/9, `TutorialTests` 9/9, `ChapterLevelsTests` 13/13, scene suites all green).
+- **Fixed during verification (not an M1 regression):** `ProjectSettings/EditorBuildSettings.asset` in checkpoint
+  `d291a5e` did **not** list the Level 05–08 scenes (the builder had added them in memory only), so
+  `ChapterLevelsTests.Scene_IsDressedForItsLevel(Level05–08)` and `CozyUiTests.Build_StartsOnTheMap_...` failed and the
+  map could not load Levels 5–8. Restored with the builder's own `CF_LevelSceneBuilder.AddToBuild` (scene list only,
+  no scene rebuilt): 4 entries after CrossJunctionLevel. Both classes then passed.
+- **Play Mode (Level 07, owner's Device Simulator = 2340×1080 landscape):** route placed through `PlanSession` (same
+  calls as the HUD). Without the B sort rule → "WRONG PACKAGE!" panel with 4 chips A✓ B✗ B○ A○. With B→RIGHT →
+  "LEVEL CLEAR!" card: SCORE 750 (4×100 + 500 − 150 for the failed run), "1 MISTAKE" in terracotta, First-try star
+  grey, 4 green chips on the card and in the side panel; `cf.score.Level07_SortItOut` was written as 750.
+  Afterwards: score key deleted, `cf.stars.Level07_SortItOut` = 3 (owner's) unchanged, auto-tick off, Home scene
+  reopened, nothing dirty. **Not checked:** 16:9 1920×1080 — the play view is the Device Simulator, which ignores
+  custom resolutions; the owner's simulator device was left alone. Check by switching the simulator to a 16:9 device.
+- Console after the session: no game errors (6 errors/4 warnings were from CLI typos, the simulator refusing a custom
+  resolution, and expected negative-test warnings).
+- Not committed: awaiting owner approval (5 modified scripts, 4 new scripts + .meta, build settings, this handoff).
 
 ## M0 — Safety checkpoint (2026-12-07)
 
@@ -38,7 +78,10 @@ Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
 
 - Verify through the **already-open Editor** with the `unity` CLI (`unity status`, `unity recompile --project-path D:/CargoFlow`,
   `unity command ... script eval --file x.cs`, `unity command ... test run --mode EditMode --filter <FullClassName> --filter-type TestName`).
-  Never start a second Editor or a batch-mode import.
+  Never start a second Editor or a batch-mode import. Play Mode: `editor.playmode start|stop` (dot, not space);
+  when the Editor is unfocused frames stop — `editor set_auto_tick --enabled true`, and set it back to false after.
+  `test run` only reports names of failing tests; get the message by invoking the test method via `script eval` +
+  reflection. Class list: `test list --mode EditMode` (key `FullName`). Write scratch files with LF endings.
 - **Memory is tight** (16 GB machine; the Editor plus two import workers can leave < 300 MB available). Check
   `(Get-Counter '\Memory\Available MBytes')` before test suites or Play Mode. Run scene test classes one at a time.
 - No commits/pushes without the owner asking. Many files are untracked (`Assets/_Game/` is largely untracked); back up

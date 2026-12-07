@@ -143,7 +143,8 @@ namespace CargoFlow.Gameplay
                 }
                 PlaceRunRow();
                 Place(_resultTitle, 0.80f, 0.98f, 44);
-                Place(_resultBody, 0.42f, 0.80f, 32);
+                Place(_resultBody, 0.50f, 0.80f, 32);
+                PlaceLedger(0.40f, 0.50f);
                 Place(_resultPanel, "EditRouteButton", 0.06f, 0.22f, 0.94f, 0.39f);
                 Place(_resultPanel, "RunAgainButton", 0.06f, 0.025f, 0.94f, 0.195f);
             }
@@ -171,7 +172,8 @@ namespace CargoFlow.Gameplay
                 }
                 PlaceRunRow();
                 Place(_resultTitle, 0.80f, 0.98f, 50);
-                Place(_resultBody, 0.38f, 0.80f, 34);
+                Place(_resultBody, 0.48f, 0.80f, 34);
+                PlaceLedger(0.37f, 0.48f);
                 Place(_resultPanel, "EditRouteButton", 0.03f, 0.04f, 0.48f, 0.36f);
                 Place(_resultPanel, "RunAgainButton", 0.52f, 0.04f, 0.97f, 0.36f);
             }
@@ -305,6 +307,10 @@ namespace CargoFlow.Gameplay
         private Text _resultTitle;
         private Text _resultBody;
         private Text _resultSecondaryLabel;
+        private LedgerStrip _resultLedger;
+        private RunSession _ledgerRun;
+        private int _ledgerTick = -1;
+        private RunState _ledgerState;
 
         public static PlanHud Create(PlanSession session, RunController run, string title, string subtitle,
             bool responsive = false)
@@ -802,7 +808,27 @@ namespace CargoFlow.Gameplay
                 GoFace, Pale, 46, out unusedImage, out _resultSecondaryLabel);
             again.onClick.AddListener(() => _run.RunAgain());
 
+            _resultLedger = LedgerStrip.Create(_resultPanel, "ResultLedger", new Vector2(0.04f, 0.40f), new Vector2(0.96f, 0.50f));
             _resultPanel.gameObject.SetActive(false);
+        }
+
+        private void PlaceLedger(float bottom, float top)
+        {
+            if (_resultLedger == null) return;
+            var rect = (RectTransform)_resultLedger.transform;
+            rect.anchorMin = new Vector2(0.04f, bottom);
+            rect.anchorMax = new Vector2(0.96f, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        // The chips are rebuilt only when the run's result changes, not on every refresh.
+        private void ShowLedger(RunSession run)
+        {
+            if (_resultLedger == null || (run == _ledgerRun && run.Ticks == _ledgerTick && run.State == _ledgerState)) return;
+            _ledgerRun = run;
+            _ledgerTick = run.Ticks;
+            _ledgerState = run.State;
+            _resultLedger.Show(run.Ledger);
         }
 
         private void OnDestroy()
@@ -962,6 +988,7 @@ namespace CargoFlow.Gameplay
 
         private void FillResultPanel(RunSession run)
         {
+            ShowLedger(run);
             if (run.State == RunState.Won)
             {
                 _resultTitle.text = RunFeedback.Title(OutcomeKind.Won);

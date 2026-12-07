@@ -28,7 +28,7 @@ namespace CargoFlow.Gameplay.UI
             return new Color(v, v, v, 1f);
         }, TextureWrapMode.Repeat));
 
-        private static Sprite _undo, _reset, _rotate, _trash, _pause, _stop, _hand, _check, _depot;
+        private static Sprite _undo, _reset, _rotate, _trash, _pause, _stop, _hand, _check, _cross, _depot;
 
         /// <summary>The picture of a conveyor: input at the bottom (South); see <see cref="Orient"/>.</summary>
         public static Sprite Piece(PieceKind kind)
@@ -123,6 +123,13 @@ namespace CargoFlow.Gameplay.UI
         {
             var p = new Vector2(x, y);
             return Segment(p, new Vector2(18f, 50f), new Vector2(40f, 26f)) < 8f || Segment(p, new Vector2(40f, 26f), new Vector2(80f, 72f)) < 8f;
+        }));
+
+        /// <summary>A cross: refused, failed.</summary>
+        public static Sprite Cross => _cross != null ? _cross : (_cross = MakeCoverage("CF_IconCross", 96, (x, y) =>
+        {
+            var p = new Vector2(x, y);
+            return Segment(p, new Vector2(24f, 24f), new Vector2(72f, 72f)) < 8f || Segment(p, new Vector2(24f, 72f), new Vector2(72f, 24f)) < 8f;
         }));
 
         /// <summary>A receiving depot: a doorway with a parcel slot and a roof.</summary>

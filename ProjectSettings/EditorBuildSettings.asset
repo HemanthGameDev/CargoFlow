@@ -21,6 +21,18 @@ EditorBuildSettings:
     path: Assets/_Game/CargoFlow/Scenes/Dev/CargoFlowCrossJunctionLevel.unity
     guid: d1ad586fac313c64fbe5970be46fcda7
   - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel05_TwoDoors.unity
+    guid: db302bf60b293e440a70c52ab692c2ae
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel06_SideRoad.unity
+    guid: bc4aa221d9e0c7d4c8d2acc057c80a35
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel07_SortItOut.unity
+    guid: 086d9704f9c22eb4abfa1a9cc0d9af33
+  - enabled: 1
+    path: Assets/_Game/CargoFlow/Scenes/Levels/CargoFlowLevel08_RushHour.unity
+    guid: 0b5479b2a3a6db941b75221c9fd35793
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:
