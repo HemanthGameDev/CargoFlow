@@ -1,7 +1,6 @@
 # CargoFlow — Latest Session Handoff (read this first in a new session)
 
-**Last updated:** 2026-12-07 (Opus 5.5; latest task: **Level 11/12 fixes, merger art, RUN-only-when-ready, coin popup,
-receiver confetti, 3D shop previews, AdMob production IDs (two rewarded units) — NOT committed, not pushed**)
+**Last updated:** 2026-12-07 (Phase 1 Git checkpoint and push; latest work: Level 11/12 fixes, merger art, RUN-only-when-ready, coin popup, receiver confetti, 3D shop previews and AdMob production IDs; commits `5c986ab` and `8a93855` pushed).
 **Project:** `D:\CargoFlow` · Unity 6000.3.9f1 · URP 17.3.0 · Android-first, landscape-only, Web later
 **Roadmap (approved 2026-12-07):** `D:\CargoFlow_Reports\PRODUCTION_PLAN\00–15` — milestones and gates in doc 14.
 Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (no v004 exists).
@@ -16,16 +15,17 @@ Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (
 - Known visuals: floor slab seams, fallback arrow glyphs, mobile bloom omitted, Editor Gizmo icon in captures, audio quality unverified. Owner should play Levels 1–25, particularly 11/12, and inspect coin popup and shop previews.
 - Exact next tasks: owner play-through and notes; run new EditMode suites in the existing Editor; resolve approved visual/playability feedback; confirm application ID; then follow milestone gates for Play Console/IAP, Android/device and WebGL checks. Do not start Phase 2 until the owner asks.
 - See the archive for the complete 114-path file list and Phase 1 evidence.
+
 ## How to start a new session
 
 Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
 
 > Read `AGENTS.md`, `CLAUDE.md`, then `Documentation/Production/SESSION_HANDOFF_LATEST.md` and
-> `D:\CargoFlow_Reports\PRODUCTION_PLAN\14_MILESTONE_BACKLOG_AND_APPROVAL_GATES.md`. Verify git status and `unity status`;
-> the Unity Editor must be open. Read the first section ("Polish + AdMob production IDs"): everything since commit
-> `513c084` is uncommitted (Chapter 4, obstacles, AdMob/IAP seam, and this session's work). Ask me whether to commit it.
-> Then ask for my play-through notes (Levels 1–25, the coin popup, the shop's 3D parcels) and tune. Google Play Console
-> is not set up: do not claim billing or store verification. Update the handoffs at the end.
+> `D:\CargoFlow_Reports\PRODUCTION_PLAN\14_MILESTONE_BACKLOG_AND_APPROVAL_GATES.md`. Verify `git status`, `unity status`,
+> branch `production/checkpoint-2026-12`, and pushed handoff commit `8a93855`. The Phase 1 checkpoint is already committed
+> and pushed. Ask me for play-through notes on Levels 1–25, especially 11/12, the coin popup and the shop's 3D parcels.
+> Do not claim Play Console billing or store verification. Run the pending EditMode suites in the existing Editor after
+> the owner review, then follow the approved milestone gate. Do not begin Phase 2 until I ask.
 
 ## Polish + AdMob production IDs (2026-12-07; checkpointed and pushed)
 
