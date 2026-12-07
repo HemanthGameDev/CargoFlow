@@ -388,7 +388,7 @@ namespace CargoFlow.Tests
             PlanHud hud = Hud(session);
             Transform row = hud.transform.Find("SafeArea/Tray/PlanRow");
             System.Func<string, string> label = name => row.Find(name + "/Label").GetComponent<Text>().text;
-            Assert.AreEqual(Level02_FirstTurn.LevelTitle, hud.transform.Find("SafeArea/Header/Title").GetComponent<Text>().text);
+            Assert.AreEqual("LEVEL 2", hud.transform.Find("SafeArea/Header/Title").GetComponent<Text>().text);
             HudAssert.Tile(hud, PlanTool.Straight, "StraightButton", "STRAIGHT", 2);
             HudAssert.Tile(hud, PlanTool.Corner, "CornerButton", "CORNER", 2);
             Assert.IsFalse(row.Find("RotateButton").gameObject.activeSelf);

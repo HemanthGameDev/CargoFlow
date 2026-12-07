@@ -117,6 +117,51 @@ namespace CargoFlow.Gameplay.Feel
             }
         }
 
+        /// <summary>A few warm glints rising off a piece that has just been set down.</summary>
+        public void Glints(Vector3 position, int count = 7)
+        {
+            var emit = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+            for (int i = 0; i < count; i++)
+            {
+                float a = i / (float)count * Mathf.PI * 2f + Random.Range(-0.3f, 0.3f);
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                emit.position = position + dir * 0.3f + Vector3.up * 0.12f;
+                emit.velocity = dir * Random.Range(0.3f, 0.7f) + Vector3.up * Random.Range(1.2f, 2f);
+                emit.startSize = Random.Range(0.04f, 0.07f) * (_textured ? 2.4f : 1f);
+                emit.startColor = i % 2 == 0 ? new Color(1f, 0.95f, 0.78f, 1f) : new Color(1f, 0.82f, 0.4f, 1f);
+                emit.startLifetime = Random.Range(0.35f, 0.5f);
+                emit.rotation = Random.Range(0f, 360f);
+                _sparks.Emit(emit, 1);
+            }
+        }
+
+        /// <summary>A parcel hitting the floor: a wide ring of dust and a spray of cardboard bits.</summary>
+        public void Impact(Vector3 position, Color colour)
+        {
+            var emit = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+            for (int i = 0; i < 18; i++)
+            {
+                float a = i / 18f * Mathf.PI * 2f + Random.Range(-0.15f, 0.15f);
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                emit.position = position + dir * 0.25f + Vector3.up * 0.04f;
+                emit.velocity = dir * Random.Range(1f, 1.9f) + Vector3.up * Random.Range(0.2f, 0.6f);
+                emit.startSize = Random.Range(0.1f, 0.18f) * (_textured ? 2.2f : 1f);
+                emit.startColor = new Color(0.9f, 0.84f, 0.72f, _textured ? 0.85f : 1f);
+                _dust.Emit(emit, 1);
+            }
+            for (int i = 0; i < 10; i++)
+            {
+                Vector3 dir = Random.insideUnitSphere;
+                dir.y = Mathf.Abs(dir.y) + 0.9f;
+                emit.position = position + Vector3.up * 0.1f;
+                emit.velocity = dir.normalized * Random.Range(1.5f, 2.6f);
+                emit.startSize = Random.Range(0.05f, 0.09f) * (_textured ? 2f : 1f);
+                emit.startColor = i % 2 == 0 ? new Color(0.85f, 0.7f, 0.5f, 1f) : colour;
+                emit.rotation = Random.Range(0f, 360f);
+                _sparks.Emit(emit, 1);
+            }
+        }
+
         /// <summary>A short upward burst in the parcel's colour mixed with warm white: a delivery.</summary>
         public void Sparks(Vector3 position, Color colour, int count = 22)
         {

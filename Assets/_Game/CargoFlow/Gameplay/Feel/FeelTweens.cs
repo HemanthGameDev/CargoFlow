@@ -159,6 +159,67 @@ namespace CargoFlow.Gameplay.Feel
             });
         }
 
+        /// <summary>
+        /// Sets a piece down onto its cell from above, as seen by the camera: it starts up the line between the cell and the
+        /// camera (a little larger, nearer the eye, a quarter-turn off), falls along it with gravity while turning square,
+        /// then lands with a squash. On a tilted perspective camera a straight world-down fall reads as a slide across the
+        /// board; this reads as being lowered onto it. <paramref name="eye"/> is the camera position.
+        /// </summary>
+        public static void SetDown(Transform target, Vector3 eye, float distance = 1.7f, float duration = 0.34f, Action landed = null)
+        {
+            if (target == null)
+            {
+                landed?.Invoke();
+                return;
+            }
+            FeelTweens runner = Instance;
+            if (!runner._restScale.TryGetValue(target, out Vector3 rest))
+            {
+                rest = target.localScale;
+                runner._restScale[target] = rest;
+            }
+            Vector3 home = target.localPosition;
+            Quaternion restRotation = target.localRotation;
+            Vector3 toEye = eye - target.position;
+            Vector3 way = toEye.sqrMagnitude > 1e-4f ? (Vector3.up * 0.45f + toEye.normalized * 0.55f).normalized : Vector3.up;
+            Vector3 lift = target.parent != null ? target.parent.InverseTransformVector(way * distance) : way * distance;
+            const float Twist = 24f, Grow = 0.22f;
+            Apply(target, home, lift, restRotation, rest, 0f, Twist, Grow);
+            Run(target, duration, t =>
+            {
+                if (target == null) return;
+                Apply(target, home, lift, restRotation, rest, t, Twist, Grow);
+            }, 0f, () =>
+            {
+                if (target == null) return;
+                target.localPosition = home;
+                target.localRotation = restRotation;
+                landed?.Invoke();
+                Run(target, 0.32f, t =>
+                {
+                    if (target == null) return;
+                    float s = 0.2f * Ease.Punch(t, 1.6f);
+                    target.localScale = new Vector3(rest.x * (1f + s), rest.y * (1f - s), rest.z * (1f + s));
+                }, 0f, () =>
+                {
+                    if (target == null) return;
+                    target.localScale = rest;
+                    runner.ForgetRestIfIdle(target);
+                });
+            });
+        }
+
+        private static void Apply(Transform target, Vector3 home, Vector3 lift, Quaternion restRotation, Vector3 rest, float t,
+            float twist, float grow)
+        {
+            float fall = t * t;                       // accelerating, like a real drop
+            float square = Ease.OutCubic(Mathf.Clamp01(t * 1.25f)); // turns square a little before it lands
+            target.localPosition = home + lift * (1f - fall);
+            target.localRotation = Quaternion.AngleAxis(twist * (1f - square), Vector3.up) * restRotation;
+            float k = 1f + grow * (1f - fall);
+            target.localScale = new Vector3(rest.x * k * 0.94f, rest.y * k * 1.06f, rest.z * k * 0.94f);
+        }
+
         /// <summary>Lifts a copy of a piece being taken away up off the board while it shrinks, then removes the copy.</summary>
         public static void LiftAway(Transform piece, float height = 0.9f, float duration = 0.28f)
         {

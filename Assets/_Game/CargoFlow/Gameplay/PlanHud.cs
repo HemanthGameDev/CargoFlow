@@ -97,8 +97,8 @@ namespace CargoFlow.Gameplay
                     lower.offsetMin = new Vector2(-ColumnWidth, 0f);
                     lower.offsetMax = new Vector2(0f, -ColumnHeaderHeight);
                 }
-                Place(_title, 0.45f, 0.97f, 38);
-                Place(_goal, 0.03f, 0.45f, 28);
+                Place(_title, 0.50f, 0.96f, 48);
+                Place(_goal, 0.05f, 0.50f, 28);
                 _goal.resizeTextMinSize = 16; // a long goal line shrinks rather than losing its end
                 Place(_status, 0.80f, 0.99f, 32);
                 if (_session.OffersCorners && OffersPalette)
@@ -363,17 +363,26 @@ namespace CargoFlow.Gameplay
             AddImage(header, Plain);
             CozySkin.Card(header, Plain, CardMargin, new Color(CozySkin.WoodDark.r, CozySkin.WoodDark.g, CozySkin.WoodDark.b, 0.4f));
             // inside the card's stitching
-            _title = AddText(header, "Title", title, 58, FontStyle.Bold, Ink, new Vector2(0.065f, 0.5f), new Vector2(0.935f, 0.95f));
-            _goal = AddText(header, "Goal", subtitle, 40, FontStyle.Normal, CozySkin.WoodDark, new Vector2(0.34f, 0.08f), new Vector2(0.935f, 0.5f));
+            // the level number, centred; the level's name is on the loading shutter
+            _title = AddText(header, "Title", ShortTitle(title), 58, FontStyle.Bold, Ink, new Vector2(0.065f, 0.5f), new Vector2(0.935f, 0.95f));
+            _title.alignment = TextAnchor.MiddleCenter;
+            _goal = AddText(header, "Goal", subtitle, 40, FontStyle.Normal, CozySkin.WoodDark, new Vector2(0.22f, 0.08f), new Vector2(0.935f, 0.5f));
             _goal.alignment = TextAnchor.MiddleLeft;
-            // the goal as a picture before the words: parcel, arrow, depot
+            // a hint bulb before the goal line
             RectTransform icons = NewRect("GoalIcons", _goal.rectTransform);
-            icons.anchorMin = new Vector2(-0.46f, 0.08f);
-            icons.anchorMax = new Vector2(-0.03f, 0.92f);
+            icons.anchorMin = new Vector2(-0.2f, 0.04f);
+            icons.anchorMax = new Vector2(-0.03f, 0.96f);
             icons.offsetMin = icons.offsetMax = Vector2.zero;
-            CozySkin.AddImage(icons, "Parcel", CozySkin.Box, Color.white, new Vector2(0f, 0f), new Vector2(0.4f, 1f));
-            CozySkin.AddImage(icons, "Arrow", CozySkin.Play, CozySkin.WoodDark, new Vector2(0.4f, 0.25f), new Vector2(0.58f, 0.75f));
-            CozySkin.AddImage(icons, "Depot", CozySkin.Depot, CozySkin.Marker, new Vector2(0.58f, 0f), new Vector2(1f, 1f));
+            CozySkin.AddImage(icons, "Glow", FeelSprites.Circle, new Color(CozySkin.Gold.r, CozySkin.Gold.g, CozySkin.Gold.b, 0.28f), Vector2.zero, Vector2.one);
+            CozySkin.AddImage(icons, "Bulb", CozySkin.Bulb, CozySkin.Gold, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f));
+        }
+
+        /// <summary>"LEVEL 07 — SORT IT OUT" → "LEVEL 7": the HUD shows only the number; anything else is kept as is.</summary>
+        public static string ShortTitle(string title)
+        {
+            if (string.IsNullOrEmpty(title)) return string.Empty;
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(title, @"^\s*LEVEL\s+0*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return m.Success ? "LEVEL " + m.Groups[1].Value : title;
         }
 
         private void BuildTray(RectTransform safe)

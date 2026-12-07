@@ -28,7 +28,7 @@ namespace CargoFlow.Gameplay.UI
             return new Color(v, v, v, 1f);
         }, TextureWrapMode.Repeat));
 
-        private static Sprite _undo, _reset, _rotate, _trash, _pause, _stop, _hand, _check, _cross, _depot;
+        private static Sprite _undo, _reset, _rotate, _trash, _pause, _stop, _hand, _check, _cross, _depot, _bulb;
 
         /// <summary>The picture of a conveyor: input at the bottom (South); see <see cref="Orient"/>.</summary>
         public static Sprite Piece(PieceKind kind)
@@ -132,6 +132,20 @@ namespace CargoFlow.Gameplay.UI
             return Segment(p, new Vector2(24f, 24f), new Vector2(72f, 72f)) < 8f || Segment(p, new Vector2(24f, 72f), new Vector2(72f, 24f)) < 8f;
         }));
 
+        /// <summary>A light bulb with three short rays: a hint, the level's goal.</summary>
+        public static Sprite Bulb => _bulb != null ? _bulb : (_bulb = MakeCoverage("CF_IconBulb", 96, (x, y) =>
+        {
+            var p = new Vector2(x, y);
+            bool glass = Vector2.Distance(p, new Vector2(48f, 54f)) < 22f
+                         || PointInPolygon(x, y, new[] { new Vector2(32f, 46f), new Vector2(64f, 46f), new Vector2(58f, 30f), new Vector2(38f, 30f) }, 0f);
+            bool filament = Segment(p, new Vector2(42f, 40f), new Vector2(48f, 52f)) < 2.5f || Segment(p, new Vector2(48f, 52f), new Vector2(54f, 40f)) < 2.5f;
+            bool cap = RoundRect(x, y, 37f, 19f, 59f, 27f, 3f) <= 0f || RoundRect(x, y, 40f, 10f, 56f, 17f, 3f) <= 0f;
+            bool rays = Segment(p, new Vector2(48f, 84f), new Vector2(48f, 92f)) < 3.5f
+                        || Segment(p, new Vector2(20f, 74f), new Vector2(14f, 80f)) < 3.5f
+                        || Segment(p, new Vector2(76f, 74f), new Vector2(82f, 80f)) < 3.5f;
+            return (glass && !filament) || cap || rays;
+        }));
+
         /// <summary>A receiving depot: a doorway with a parcel slot and a roof.</summary>
         public static Sprite Depot => _depot != null ? _depot : (_depot = MakeCoverage("CF_IconDepot", 96, (x, y) =>
         {
@@ -210,8 +224,10 @@ namespace CargoFlow.Gameplay.UI
                     return Band(p, bottom, top) && !Chevron(p, new Vector2(64f, 40f), Vector2.up) && !Chevron(p, new Vector2(64f, 88f), Vector2.up);
                 case PieceKind.Corner:
                 {
-                    var centre = new Vector2(128f, 0f);
-                    bool band = Mathf.Abs(Vector2.Distance(p, centre) - 64f) < BeltHalf && p.x <= 128f && p.y >= 0f;
+                    // the quarter ring is centred in the tile (it spans 96 of 128 px each way), so the tool and the
+                    // rotated/mirrored picture both sit in the middle of their button
+                    var centre = new Vector2(112f, 16f);
+                    bool band = Mathf.Abs(Vector2.Distance(p, centre) - 64f) < BeltHalf && p.x <= centre.x && p.y >= centre.y;
                     bool chev = false;
                     foreach (float deg in new[] { 155f, 115f })
                     {
@@ -222,8 +238,12 @@ namespace CargoFlow.Gameplay.UI
                     return band && !chev;
                 }
                 case PieceKind.TJunction:
-                    return (Band(p, bottom, c) || Band(p, left, right)) && !Chevron(p, new Vector2(64f, 30f), Vector2.up)
-                           && !Chevron(p, new Vector2(24f, 64f), Vector2.left) && !Chevron(p, new Vector2(104f, 64f), Vector2.right);
+                {
+                    // the cross-bar sits along the top, so the T fills its tile top to bottom and is centred in its button
+                    var up = new Vector2(0f, 32f);
+                    return (Band(p, bottom, c + up) || Band(p, left + up, right + up)) && !Chevron(p, new Vector2(64f, 40f), Vector2.up)
+                           && !Chevron(p, new Vector2(24f, 96f), Vector2.left) && !Chevron(p, new Vector2(104f, 96f), Vector2.right);
+                }
                 case PieceKind.CrossJunction:
                     return (Band(p, bottom, top) || Band(p, left, right)) && !Chevron(p, new Vector2(64f, 24f), Vector2.up)
                            && !Chevron(p, new Vector2(64f, 106f), Vector2.up) && !Chevron(p, new Vector2(22f, 64f), Vector2.left)

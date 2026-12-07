@@ -105,6 +105,12 @@ namespace CargoFlow.Gameplay
         /// <summary>The fall now being drawn, or null.</summary>
         public ParcelDrop Drop => _drop;
         public bool IsFalling => _drop != null && !ResultVisible;
+        /// <summary>Seconds into the fall being drawn (0 when nothing falls).</summary>
+        public float DropTime => _drop != null ? _dropTime : 0f;
+        /// <summary>The parcel that is falling or lies where it fell, or null.</summary>
+        public Transform DroppedParcel => _drop != null && _dropId != null && _parcels.TryGetValue(_dropId, out Transform t) ? t : null;
+        /// <summary>Its package type, or null.</summary>
+        public string DroppedParcelId => _drop != null ? _dropId : null;
         public bool IsPaused => IsFalling ? _dropPaused : _run != null && _run.State == RunState.Paused;
         public bool CanPause => Mode == PlayMode.Run && (IsFalling || _run.State == RunState.Running ||
             _run.State == RunState.AwaitingChoice || _run.State == RunState.Paused);

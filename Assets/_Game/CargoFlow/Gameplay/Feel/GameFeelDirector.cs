@@ -40,6 +40,7 @@ namespace CargoFlow.Gameplay.Feel
         private bool _resultShown;
         private int _failedRuns;
         private float _planSeconds;
+        private int _fallStage; // 0 nothing falling, 1 tipped, 2 landed
         private readonly HashSet<GridPos> _travelled = new HashSet<GridPos>();
         private readonly HashSet<string> _arrived = new HashSet<string>();
         private readonly HashSet<string> _waiting = new HashSet<string>();
@@ -132,13 +133,16 @@ namespace CargoFlow.Gameplay.Feel
                         FeelTweens.PopIn(piece, 0.85f, 0.2f);
                         break;
                     }
-                    // set down from above: it falls onto its cell and lands with a thock and a puff of dust
+                    // set down from above, along the camera's line of sight: it is lowered onto its cell, turns square
+                    // and lands with a thock, a puff of dust and a few warm glints
                     _audio.Play(Sfx.Whoosh, 0.35f, 1.25f);
                     GridPos landing = cell ?? default(GridPos);
-                    FeelTweens.DropIn(piece, 1.25f, 0.26f, () =>
+                    FeelTweens.SetDown(piece, _camera.transform.position, 1.7f, 0.34f, () =>
                     {
                         _audio.Play(Sfx.Place, 0.95f);
-                        if (cell.HasValue) _particles.Dust(CellWorld(landing));
+                        if (!cell.HasValue) return;
+                        _particles.Dust(CellWorld(landing));
+                        _particles.Glints(CellWorld(landing));
                     });
                     break;
                 case PlanAction.RotatePiece:
@@ -248,6 +252,7 @@ namespace CargoFlow.Gameplay.Feel
         private void OnPresented()
         {
             if (_run.Mode != PlayMode.Run || _run.Session == null) return;
+            CheckFall();
             foreach (ParcelState p in _run.Session.CurrentState.Parcels)
             {
                 if (!p.Queued && !p.Delivered) _travelled.Add(p.Position);
@@ -255,6 +260,35 @@ namespace CargoFlow.Gameplay.Feel
                 if (!p.Queued && _waiting.Remove(p.Id)) _audio.Play(Sfx.Release, 0.7f);
             }
             CheckArrivals();
+        }
+
+        // A parcel tipping off the belt: air as it tips, then a thud, dust and cardboard bits as it hits the floor.
+        private void CheckFall()
+        {
+            ParcelDrop drop = _run.Drop;
+            if (drop == null)
+            {
+                _fallStage = 0;
+                return;
+            }
+            float time = _run.DropTime;
+            if (_fallStage == 0 && time >= drop.TipsAt)
+            {
+                _fallStage = 1;
+                _audio.Play(Sfx.Whoosh, 0.45f, 0.85f);
+            }
+            if (_fallStage == 1 && time >= drop.LandsAt)
+            {
+                _fallStage = 2;
+                Transform parcel = _run.DroppedParcel;
+                Vector3 at = parcel != null ? parcel.position : BoardBounds().center;
+                _audio.Play(Sfx.Place, 1f, 0.62f);
+                if (!FeelSettings.ReducedMotion)
+                {
+                    _particles.Impact(at, ColourOf(_run.DroppedParcelId ?? string.Empty));
+                    _camera.Shake(0.3f);
+                }
+            }
         }
 
         // A delivered parcel has arrived once no move of it is being drawn any more.
