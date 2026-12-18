@@ -340,11 +340,10 @@ namespace CargoFlow.Gameplay.Feel
 
             _audio.Play(Sfx.Win, 0.9f, 1f, 0f);
             _camera.PushIn(2.2f, 1.4f);
-            if (!FeelSettings.ReducedMotion)
-            {
-                _particles.ConfettiOver(BoardBounds());
-                FireReceiverCannons();
-            }
+            // Keep a gentle, low-motion win cue visible for players who enabled Calm Motion.
+            bool calmMotion = FeelSettings.ReducedMotion;
+            _particles.ConfettiOver(BoardBounds(), calmMotion ? 48 : 160, calmMotion ? 0.2f : 1f);
+            if (!calmMotion) FireReceiverCannons();
             ShowCard(rating, newBest, score, ledger, coins);
         }
 

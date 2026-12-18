@@ -6,15 +6,15 @@ using UnityEngine.Rendering.Universal;
 namespace CargoFlow.Gameplay.UI
 {
     /// <summary>
-    /// The CARGO SHOP's 3D previews: a little photo studio far below the scene holds a copy of the scene's own parcel
-    /// model (the owner's art, instanced, never changed) dyed with each skin, and photographs it into a small render
-    /// texture per tile, so every tile shows how the parcel will really look. The worn (or last chosen) skin keeps
-    /// turning on its tile; the rest are taken once. Built only in Play Mode, and only when the scene has a parcel model;
-    /// otherwise the shop keeps its flat icons. Everything it made is released when the shop closes.
+    /// The CARGO SHOP's 3D previews: a little photo studio far below the scene holds an instance of the real parcel
+    /// model already present in the loaded level or Home scene (the owner's art is never changed). It photographs
+    /// each skin into a tile texture and a larger live preview. The selected skin keeps turning; the others are taken
+    /// once. Built only in Play Mode. Everything it made is released when the shop closes.
     /// </summary>
     public sealed class SkinPreviewStudio : MonoBehaviour
     {
         public const int TextureSize = 256;
+        public const int HeroTextureSize = 768;
         private const string ParcelModel = "PF_CF_Parcel";
         private static readonly Vector3 Origin = new Vector3(0f, -600f, 0f);
 
@@ -22,22 +22,33 @@ namespace CargoFlow.Gameplay.UI
         private Camera _camera;
         private Transform _model, _turntable;
         private string _live;
+        private RenderTexture _liveTexture;
         private float _angle = 35f;
 
-        /// <summary>The skin whose tile keeps turning, or null.</summary>
+        /// <summary>The selected skin shown in the live preview, or null.</summary>
         public string Live => _live;
+        public Texture LiveTexture => _liveTexture;
 
-        /// <summary>Sets up the studio from a parcel model in the loaded scenes; null when there is none.</summary>
+        /// <summary>Sets up the studio from the real parcel model in the loaded level or Home scene.</summary>
         public static SkinPreviewStudio Create()
         {
             if (!Application.isPlaying) return null;
             Transform source = FindParcelModel();
-            if (source == null) return null;
+            if (source == null)
+            {
+                Debug.LogWarning("[Cargo Flow] Shop preview needs PF_CF_Parcel or the Home scene's ParcelTemplate.");
+                return null;
+            }
 
             var root = new GameObject("CF_SkinPreviewStudio");
             root.transform.position = Origin;
             var studio = root.AddComponent<SkinPreviewStudio>();
             studio.Build(source);
+            if (studio._camera == null)
+            {
+                Destroy(root);
+                return null;
+            }
             return studio;
         }
 
@@ -46,7 +57,7 @@ namespace CargoFlow.Gameplay.UI
         {
             foreach (Transform t in Resources.FindObjectsOfTypeAll<Transform>())
             {
-                if (t.name != ParcelModel || !t.gameObject.scene.IsValid()) continue;
+                if ((t.name != ParcelModel && t.name != "ParcelTemplate") || !t.gameObject.scene.IsValid()) continue;
                 if (t.GetComponentInChildren<Renderer>(true) != null) return t;
             }
             return null;
@@ -119,27 +130,32 @@ namespace CargoFlow.Gameplay.UI
         }
 
         /// <summary>The tile picture for a skin (taken on first ask).</summary>
-        public Texture TextureOf(CargoSkin skin)
+        public Texture TextureOf(CargoSkin skin, int size = TextureSize)
         {
             if (skin == null) return null;
-            if (!_textures.TryGetValue(skin.Id, out RenderTexture texture))
+            string key = skin.Id + "_" + size;
+            if (!_textures.TryGetValue(key, out RenderTexture texture))
             {
-                texture = new RenderTexture(TextureSize, TextureSize, 16, RenderTextureFormat.ARGB32) { name = "CF_SkinPreview_" + skin.Id, antiAliasing = 2 };
+                texture = new RenderTexture(size, size, 16, RenderTextureFormat.ARGB32) { name = "CF_SkinPreview_" + key, antiAliasing = 2 };
                 texture.Create();
-                _textures[skin.Id] = texture;
+                _textures[key] = texture;
                 Photograph(skin, texture);
             }
             return texture;
         }
 
-        /// <summary>Makes this skin's tile the one that keeps turning.</summary>
-        public void SetLive(string skinId) { _live = skinId; }
+        /// <summary>Sets the featured skin whose large preview keeps turning.</summary>
+        public void SetLive(string skinId)
+        {
+            _live = skinId;
+            _liveTexture = TextureOf(CargoSkins.Find(skinId), HeroTextureSize) as RenderTexture;
+        }
 
         private void LateUpdate()
         {
-            if (_live == null || !_textures.TryGetValue(_live, out RenderTexture texture)) return;
+            if (_live == null || _liveTexture == null) return;
             if (!Feel.FeelSettings.ReducedMotion) _angle += 40f * Time.unscaledDeltaTime;
-            Photograph(CargoSkins.Find(_live), texture);
+            Photograph(CargoSkins.Find(_live), _liveTexture);
         }
 
         private void Photograph(CargoSkin skin, RenderTexture texture)

@@ -73,6 +73,10 @@ If a required document is missing, tell the owner which one. Do not fabricate it
 ## Latest checkpoint — 2026-12-07
 
 Phase 1 Git checkpoint is complete: branch `production/checkpoint-2026-12`, commit `5c986ab380374461c40cf5ad31d1ceadd5beca4c`, pushed to configured `origin` with upstream tracking. The 114-file manifest and verification limits are recorded in `Documentation/Production/SESSION_HANDOFF_ARCHIVE/2026-12-07_PHASE1_CHECKPOINT.md`. The latest handoff is `Documentation/Production/SESSION_HANDOFF_LATEST.md`. Android application ID is still pending owner approval; Play Console/IAP, device, WebGL and newest regression checks remain pending. Next action is owner play-through feedback for Levels 1–25 and hands-on review of the coin popup and 3D shop previews. Do not begin Phase 2 without an owner request.
+
+
+Current follow-up (uncommitted): a local-only campaign records panel was added; online leaderboard remains gated. Exact AdMob IDs are mapped and release/development selection is documented in the latest handoff. The Android package identifier is still pending approval. The shop previews the real parcel model: gameplay scenes use `PF_CF_Parcel`, and Home uses its inactive `ParcelTemplate`; selected skin dyes update on the large live preview. No generated substitute box is used. The shop scales to fit narrower landscape screens. Win confetti remains visible as a reduced burst when Calm Motion is enabled. `unity status` cannot identify the running Editor, so these latest UI/VFX changes still need Unity compilation and landscape Play Mode inspection.
+
 ## Final response
 
 Use the completion format in `AGENTS.md` §13. Clearly separate implemented work from proposed follow-ups. Never say a

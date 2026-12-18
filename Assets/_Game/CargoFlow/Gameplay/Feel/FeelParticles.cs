@@ -192,7 +192,7 @@ namespace CargoFlow.Gameplay.Feel
         }
 
         /// <summary>Confetti falling over an area (the board), for a win.</summary>
-        public void ConfettiOver(Bounds area, int count = 160)
+        public void ConfettiOver(Bounds area, int count = 160, float motionScale = 1f)
         {
             var emit = new ParticleSystem.EmitParams { applyShapeToPosition = false };
             for (int i = 0; i < count; i++)
@@ -201,7 +201,7 @@ namespace CargoFlow.Gameplay.Feel
                     Random.Range(area.min.x, area.max.x),
                     area.max.y + Random.Range(1.2f, 2.6f),
                     Random.Range(area.min.z, area.max.z));
-                emit.velocity = new Vector3(Random.Range(-0.6f, 0.6f), Random.Range(0.5f, 2.2f), Random.Range(-0.6f, 0.6f));
+                emit.velocity = new Vector3(Random.Range(-0.6f, 0.6f), Random.Range(0.5f, 2.2f), Random.Range(-0.6f, 0.6f)) * motionScale;
                 emit.startSize = Random.Range(0.08f, 0.15f);
                 emit.startColor = Confetti[i % Confetti.Length];
                 emit.rotation = Random.Range(0f, 360f);

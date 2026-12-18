@@ -381,9 +381,9 @@ namespace CargoFlow.Tests
         }
 
         [Test]
-        public void AndroidApplicationId_IsTheOwnersFinalId()
+        public void AndroidApplicationId_RemainsTemplateUntilOwnerApproval()
         {
-            Assert.AreEqual("com.hemanthgamedev.cargoflow",
+            Assert.AreEqual("com.UnityTechnologies.com.unity.template.urpblank",
                 UnityEditor.PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android));
         }
     }

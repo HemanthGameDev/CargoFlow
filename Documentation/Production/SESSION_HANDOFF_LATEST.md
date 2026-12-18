@@ -1,6 +1,6 @@
 # CargoFlow — Latest Session Handoff (read this first in a new session)
 
-**Last updated:** 2026-12-07 (Phase 1 Git checkpoint and push; latest work: Level 11/12 fixes, merger art, RUN-only-when-ready, coin popup, receiver confetti, 3D shop previews and AdMob production IDs; commits `5c986ab` and `8a93855` pushed).
+**Last updated:** 2026-12-07 (follow-up adds local records, a prominent live 3D shop preview, and visible Calm Motion confetti; all current follow-up work is uncommitted on branch `production/checkpoint-2026-12`).
 **Project:** `D:\CargoFlow` · Unity 6000.3.9f1 · URP 17.3.0 · Android-first, landscape-only, Web later
 **Roadmap (approved 2026-12-07):** `D:\CargoFlow_Reports\PRODUCTION_PLAN\00–15` — milestones and gates in doc 14.
 Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (no v004 exists).
@@ -16,6 +16,38 @@ Older planning bundle: `E:\CargoFlow_Opus55_Production_Handoff_FINAL_v003.zip` (
 - Exact next tasks: owner play-through and notes; run new EditMode suites in the existing Editor; resolve approved visual/playability feedback; confirm application ID; then follow milestone gates for Play Console/IAP, Android/device and WebGL checks. Do not start Phase 2 until the owner asks.
 - See the archive for the complete 114-path file list and Phase 1 evidence.
 
+## Follow-up — local records, AdMob mapping, shop and celebration (2026-12-07)
+
+- User supplied the exact AdMob production identifiers. `AdUnits.Production` matches all four values: App ID `ca-app-pub-9179665325040324~3151563789`; interstitial `/4351422828`; rewarded undo `/6834115937` (`CargoFlow_Rewarded` in the dashboard); rewarded double coins `/4016380905`. The undo offer is paid only on the reward callback; the coin popup uses its separate rewarded placement. Interstitial pacing occurs only when leaving a won level, subject to chapter/tutorial, wins and time caps.
+- Release Android builds select the production IDs. Editor/Development/`CARGOFLOW_TEST_ADS` builds use Google's test IDs. `GoogleMobileAdsSettings.asset` stays on the test App ID at rest; the build hook writes the selected Android App ID before the plugin's manifest step and restores the test ID after a successful build. Local project config is correct; AdMob dashboard setup, Play listing approval and live serving were not verified.
+- The AdMob App ID is not the Android package identifier. Player Settings remain at the Unity template identifier because `com.hemanthgamedev.cargoflow` is still pending owner approval. The stale MonetizationTests assertion was corrected to preserve this gate.
+- The existing CARGO SHOP is already implemented with eight coin-earned cosmetic skins, Remove Ads status/pending store handling, privacy options and 3D parcel previews. No cash currency bundles or paid gameplay offers were added from the visual references.
+- Added a local-only `DEPOT RECORDS` board to the Home menu. It ranks this device's recorded campaign level best scores and stars. The `GLOBAL · LATER` tab is disabled; online ranking remains gated on audience/account decisions and M12. No remote player names or scores are fabricated.
+- Receiver confetti is already shared by every campaign level win through `CargoFlowPlanBootstrap` / `GameFeelDirector`; it fires two volleys from both sides of every receiver when Reduced Motion is off. No scene edits were needed.
+- Changed files: `Assets/_Game/CargoFlow/Gameplay/UI/HomeMenu.cs` and `Assets/_Game/CargoFlow/Tests/EditMode/MonetizationTests.cs`. The checkpoint branch was `ea1151c` before these uncommitted changes. No commit or push was made.
+- `git diff --check` is clean. The reported CS0117 was fixed by replacing unsupported `HorizontalWrapMode.Truncate` with `HorizontalWrapMode.Wrap`; no remaining horizontal `Truncate` enum use was found. Unity CLI `unity status` could not determine which Editors are running, so the Editor compile, EditMode tests and Play Mode inspection remain unverified. Historical 50-class/898-test and M1 46-class/850-test results remain historical only.
+
+## Follow-up — shop visibility and win confetti (2026-12-07)
+
+- Shop issue traced: the Home scene keeps the real parcel model under the inactive name `ParcelTemplate`, while levels call it `PF_CF_Parcel`; the old studio only searched the latter. The studio now finds both names and renders the real owner model, never a substitute box. The shop has a large featured 3D view, preview selection separate from buying/equipping, and the selected model updates live with the selected skin dye. Existing eight coin-earned skins and store/privacy controls remain in place.
+- The shop card is 1540×940 at its 1920×1080 reference size, with a 500×560 featured panel and a three-column, three-row tile grid. Canvas scaling matches width on landscape ratios narrower than the card to avoid horizontal clipping; visual inspection on device is pending.
+- Confetti issue traced: `Celebrate()` skipped all confetti when Calm Motion was on (the saved setting noted in the prior handoff). Wins now show a smaller, slower board confetti burst in that mode; receiver cannons remain disabled for Calm Motion. All campaign levels use the shared `CargoFlowPlanBootstrap` / `GameFeelDirector` path.
+- Changed files for this follow-up: `Gameplay/UI/ShopPanel.cs`, `Gameplay/UI/SkinPreviewStudio.cs`, `Gameplay/Feel/GameFeelDirector.cs`, and `Gameplay/Feel/FeelParticles.cs`. No scene, prefab or project settings were edited. The local records, package-ID test and handoff changes listed above remain uncommitted too.
+- `git diff --check` is clean. `unity status` still cannot detect an Editor, so compilation and visual inspection of the shop/confetti remain pending; no tests were run. Historical test counts above are not evidence for these latest changes.
+- Exact next task: open the already-running Unity Editor connection, compile, then view the shop in landscape and win a level with Calm Motion both on and off. Check the large preview, skin selection and coin actions, all campaign levels' shared celebration, and narrow landscape scaling. If the Editor connection remains unavailable, reopen Unity 6000.3.9f1 on this project and retry `unity status`.
+
+## Follow-up — real parcel preview and layout pass (2026-12-07)
+
+- Owner clarified that shop previews must use the real parcel. `SkinPreviewStudio` now searches for `PF_CF_Parcel` in gameplay scenes and `ParcelTemplate` in the Home scene, where the real model is intentionally inactive. Skin selection repaints this real model and updates the large rotating preview; the generated box fallback was removed.
+- Refined tile spacing and featured-panel height to clear the footer and adjusted canvas scaling to fit landscape aspect ratios narrower than the shop card.
+- Unity Editor compilation and visual checks remain pending because `unity status` cannot identify a running Editor. No tests run. Current branch `production/checkpoint-2026-12`, HEAD `ea1151c3e9d90a539e4b07544c2437c810cea592`; changes are uncommitted/unpushed.
+
+### Next tasks
+
+1. In the already-open Unity Editor, inspect the new Records button and panel at landscape aspect ratios; verify empty-state and long-list scrolling. Then run `CozyUiTests` and `MonetizationTests` one class at a time after confirming the Editor connection.
+2. Play Levels 1–25, especially 11/12, inspect the shop's 3D previews and reward popup, and view receiver confetti with Reduced Motion off. Owner play-through is still required to judge level fun.
+3. Test AdMob using a Development Build first. Verify production placements in the AdMob dashboard and Play listing before any release build; do not tap live ads.
+4. Keep global online leaderboard disabled until audience and account decisions are approved for M12. Confirm the Android package ID separately from the AdMob App ID.
 ## How to start a new session
 
 Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
@@ -23,7 +55,9 @@ Paste this into a fresh Claude Code session opened on `D:\CargoFlow`:
 > Read `AGENTS.md`, `CLAUDE.md`, then `Documentation/Production/SESSION_HANDOFF_LATEST.md` and
 > `D:\CargoFlow_Reports\PRODUCTION_PLAN\14_MILESTONE_BACKLOG_AND_APPROVAL_GATES.md`. Verify `git status`, `unity status`,
 > branch `production/checkpoint-2026-12`, and pushed handoff commit `8a93855`. The Phase 1 checkpoint is already committed
-> and pushed. Ask me for play-through notes on Levels 1–25, especially 11/12, the coin popup and the shop's 3D parcels.
+> and pushed. Preserve the current uncommitted follow-up in `HomeMenu.cs`, `MonetizationTests.cs`, `CLAUDE.md`, this handoff
+> and the session archive; it adds local campaign records and corrects the package-ID approval test. Ask me for play-through
+> notes on Levels 1–25, especially 11/12, the coin popup and the shop's 3D parcels.
 > Do not claim Play Console billing or store verification. Run the pending EditMode suites in the existing Editor after
 > the owner review, then follow the approved milestone gate. Do not begin Phase 2 until I ask.
 
